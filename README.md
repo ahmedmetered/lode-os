@@ -76,7 +76,7 @@ Other options:
 ## Without API keys
 
 - **Transcribe locally:** use `--transcriber local`. It's free and your audio never leaves your computer. Setup is in [Local transcription](#local-transcription).
-- **Notes from Claude Code** (or another assistant with a subscription): use `--notes-by claude-code`. The request is written to `work/<lecture>/request/` and the lecture waits. Open the repo in Claude Code and say *"write the notes for the waiting lecture"*. `CLAUDE.md` tells it what to do. Then hand the notes back:
+- **Notes from your coding agent** (Claude Code or any other, on your own subscription): use `--notes-by claude-code`. The request is written to `work/<lecture>/request/` and the lecture waits. Open the repo in your coding agent (Claude Code, Codex, Cursor, Gemini CLI and so on) and say *"write the notes for the waiting lecture"*. `AGENTS.md` tells it what to do. Then hand the notes back:
 
   ```sh
   npm run lode -- deliver --course courses/SIG --lecture W4L1 --file notes.md
