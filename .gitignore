@@ -1,0 +1,11 @@
+node_modules/
+.env
+# Your courses: recordings, transcripts and notes stay on your computer.
+courses/
+*.mp3
+*.mp4
+*.m4a
+*.wav
+brief-*.md
+brief-*.sources.json
+outline-*.md
