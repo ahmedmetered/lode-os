@@ -75,7 +75,7 @@ Other options:
 
 ## Without API keys
 
-- **Transcribe locally:** use `--transcriber local`. It runs [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on your CPU: free, but slow. Install it first with `pip install faster-whisper`. You can set `LODE_PYTHON`, `LODE_WHISPER_MODEL` and `LODE_WHISPER_THREADS` in `.env`.
+- **Transcribe locally:** use `--transcriber local`. It's free and your audio never leaves your computer. Setup is in [Local transcription](#local-transcription).
 - **Notes from Claude Code** (or another assistant with a subscription): use `--notes-by claude-code`. The request is written to `work/<lecture>/request/` and the lecture waits. Open the repo in Claude Code and say *"write the notes for the waiting lecture"*. `CLAUDE.md` tells it what to do. Then hand the notes back:
 
   ```sh
@@ -83,6 +83,47 @@ Other options:
   ```
 
   Delivered notes go through the same check and the same course rebuild.
+
+## Local transcription
+
+`--transcriber local` runs [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on your own computer instead of AssemblyAI.
+
+**1. Install Python 3.9 or newer.** On Windows: `winget install Python.Python.3.12`. On macOS: `brew install python`. Check that it works with `python --version`.
+
+**2. Install faster-whisper:**
+
+```sh
+python -m pip install faster-whisper
+```
+
+**3. Check the setup** before you run it on a whole lecture:
+
+```sh
+python -c "import faster_whisper; print(faster_whisper.__version__)"
+```
+
+**4. Run it:**
+
+```sh
+npm run lode -- add --course courses/SIG --recording lecture.mp4 --slides L05.pdf --date 08/10/2026 --transcriber local --spoken it
+```
+
+`--spoken it` (or `en`, and so on) tells Whisper the lecture's language. You can also set it once for the course with `init --spoken it`. Without it, Whisper guesses the language from the first seconds.
+
+Things to know:
+
+- **The first run downloads the model.** The default, `large-v3-turbo`, is over a gigabyte. The download happens once and is cached for later runs.
+- **It runs on the CPU, so it's slow.** Expect it to take a good part of the lecture's length, depending on your processor. It prints progress every 10%. A rerun reuses a finished transcript, so you never transcribe the same lecture twice.
+- **There are no speaker labels.** Every line is marked as one speaker. That's fine for the notes, because the professor talks most of the time.
+- **FFmpeg is still needed.** It extracts the audio from the recording before Whisper starts.
+
+Settings, in `.env`:
+
+| Setting | What it does |
+|---|---|
+| `LODE_PYTHON` | The Python to run, if `python` isn't the right one (for example `py` on Windows, or the full path to a virtual environment's Python). |
+| `LODE_WHISPER_MODEL` | A different model. A smaller one is faster and less accurate, for example `Systran/faster-whisper-small`. |
+| `LODE_WHISPER_THREADS` | How many CPU threads to use. The default is all of them. |
 
 ## Study tools
 
