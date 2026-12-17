@@ -192,7 +192,7 @@ The tests never call an API. If Python is installed, one test also checks that t
 
 ## Credits
 
-- `rules/CONTEXT_RULES.md` and `reference/merge_lectures.py` are the original lecture-notes workflow that this project automates. They were written by a friend of the project and are included with their permission.
+- `rules/CONTEXT_RULES.md` and `reference/merge_lectures.py` are the original lecture-notes workflow that this project automates. They were written by Ali Tarif and are included with his permission.
 - The oral exam's professor and its grading rules come from Interrogami, by the same author as this repo.
 - The research flow follows ideas from [STORM](https://github.com/stanford-oval/storm) (MIT) and [PaperQA](https://github.com/Future-House/paper-qa) (Apache-2.0). No code was copied from either.
 - The writing checklist puts the principles taught in Stanford's *Writing in the Sciences* course into our own words.
