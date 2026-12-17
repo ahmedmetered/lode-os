@@ -1,25 +1,26 @@
 // npm run lode -- <command> …   (see README.md)
+// lode-os never calls an AI model. The AI work (writing notes, practice, oral exams,
+// research, writing feedback) is written as a task for your own agent to do.
 
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
-import { createInterface } from "node:readline/promises";
 import { checkLecture } from "./pipeline/check.ts";
 import { mergeCourse } from "./pipeline/merge.ts";
-import { addLecture, deliverNotes, initCourse, loadCourse, type NotesBy, type Transcriber } from "./pipeline/pipeline.ts";
+import { addLecture, deliverNotes, initCourse, loadCourse, type Transcriber } from "./pipeline/pipeline.ts";
 import { parseDate, workKey, type LectureTag } from "./pipeline/lecture.ts";
-import { spent } from "./study/claude.ts";
 import { findLecture, loadLectures, relevantLectures, type Lecture } from "./study/course.ts";
-import { askCourse, markAnswer, markOral, oralLang, oralQuestions, oralResult, practiceQuestions, type Question } from "./study/practice.ts";
+import { askTask, oralTask, outlineTask, practiceTask, researchTask, reviewTask, type WorkKind } from "./study/tasks.ts";
 import { cardsFromNotes } from "./study/cards.ts";
 import { formulasFromNotes } from "./study/formulas.ts";
 import { findDeadlines } from "./study/deadlines.ts";
 import { planStudy } from "./study/planner.ts";
 import { todayISO } from "./study/dates.ts";
+import { isLode, oralOutcome, scoreToGrade } from "./study/grading.ts";
+import { searchWorks, type Source } from "./study/openalex.ts";
+import { checkBriefCites } from "./study/research.ts";
 import { cardsCsv, deadlinesIcs, formulasMarkdown, planMarkdown } from "./study/export.ts";
-import { briefMarkdown, outline, outlineMarkdown, researchBrief, reviewMarkdown, reviewWriting, type WorkKind } from "./study/writing.ts";
-import type { Source } from "./study/openalex.ts";
 
 const envFile = new URL("../.env", import.meta.url);
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -28,34 +29,39 @@ const [command, ...rest] = process.argv.slice(2);
 const say = (s: string) => console.log(s);
 
 const usage = `lode-os: lecture recordings and slides into checked study notes, plus study tools.
+The AI work is done by your own agent (Claude Code, Codex, Cursor, Gemini CLI…): commands
+marked "task" write a task file, and the agent does it.
 
 Notes pipeline
   init     --course <dir> --code SIG --title "Signals and Systems" --start DD/MM/YYYY [--language English] [--spoken it|en] [--exam DD/MM/YYYY]
   add      --course <dir> (--recording <video/audio> | --transcript <file.txt>) [--slides deck.pdf]… [--date DD/MM/YYYY]
-           [--week N --order N] [--transcriber assemblyai|local] [--notes-by anthropic|claude-code] [--model …] [--effort …] [--dry-run]
-  deliver  --course <dir> --lecture W13L1 --file <notes.md>      (notes written outside the API, e.g. by Claude Code)
+           [--week N --order N] [--transcriber assemblyai|local] [--dry-run]      → a notes request for your agent
+  deliver  --course <dir> --lecture W13L1 --file <notes.md>    check the agent's notes, save them, rebuild the course
   merge    --course <dir>
   check    <lecture.md>
   costs    --course <dir>
 
 Study tools (read the notes in <dir>/lectures; output goes to <dir>/study)
-  practice --course <dir> [--lecture W3L1] [--count 5] [--past-paper exam.pdf]… [--quiz]
-  ask      --course <dir> "your question"
-  oral     --course <dir> [--lecture W3L1] [--count 5]
-  cards    --course <dir>                  flashcards for Anki (no AI)
-  formulas --course <dir>                  formula sheet (no AI)
-  deadlines --course <dir>                 dates from the admin news, as a calendar file (no AI)
-  plan     --course <dir>… [--minutes 120] [--days 1,2,3,4,5]   study plan up to each course's exam (no AI)
+  practice --course <dir> [--lecture W3L1] [--count 5] [--past-paper exam.pdf]…   task
+  ask      --course <dir> "your question"                                        task
+  oral     --course <dir> [--lecture W3L1] [--count 5]                           task
+  cards    --course <dir>                  flashcards for Anki
+  formulas --course <dir>                  formula sheet
+  deadlines --course <dir>                 dates from the admin news, as a calendar file
+  plan     --course <dir>… [--minutes 120] [--days 1,2,3,4,5]   study plan up to each course's exam
+  grade    <score>… [--followup]           0–100 scores into the Italian 18–30 grade
 
 Research and writing
-  research "question" [--kind report|thesis|paper|presentation] [--language English] [--out brief.md]
-  review   <draft.md> [--sources brief.sources.json]
-  outline  --title "…" [--kind report|presentation] [--size 2500] [--assignment "…"] [--course <dir>] [--sources brief.sources.json] [--out outline.md]`;
+  research "question" [--kind report|thesis|paper|presentation] [--language English] [--out brief.md]   task
+  sources  "search" … --out <file.json> [--from-year 2018]     find papers on OpenAlex
+  cites    <brief.md> --sources <file.json>                    remove citations to papers that weren't found
+  review   <draft.md> [--sources <file.json>]                                    task
+  outline  --title "…" [--kind report|presentation] [--size 2500] [--assignment "…"] [--course <dir>] [--sources <file.json>]   task`;
 
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "").replace(/^(\d{8})/, "$1-");
 
-async function studyDir(courseDir: string) {
-  const dir = join(courseDir, "study");
+async function studyDir(courseDir: string, sub = "") {
+  const dir = join(courseDir, "study", sub);
   await mkdir(dir, { recursive: true });
   return dir;
 }
@@ -66,25 +72,17 @@ async function lecturesFor(courseDir: string, which?: string) {
   return { course, lectures: which ? [findLecture(lectures, which)] : lectures };
 }
 
-const rl = () => createInterface({ input: process.stdin, output: process.stdout });
-
-/** Reads lines until an empty line. */
-async function readAnswer(r: ReturnType<typeof rl>): Promise<string> {
-  const lines: string[] = [];
-  for (;;) {
-    const line = await r.question(lines.length ? "  " : "> ");
-    if (!line.trim()) break;
-    lines.push(line);
-  }
-  return lines.join("\n").trim();
+/** Saves a task and tells the student what to say to their agent. */
+async function writeTask(file: string, text: string) {
+  await writeFile(file, text);
+  say(`Task written: ${file}\nAsk your agent: "Do the task in ${file}"`);
 }
 
 const grade = (g: number | null, lode: boolean) => (g === null ? "not passed" : lode ? "30 e lode" : `${g}/30`);
-const sourcesFrom = (file?: string): Source[] => (file ? (JSON.parse(readFileSync(file, "utf8")) as Source[]) : []);
 
 function tagFromStatus(courseDir: string, which: string): LectureTag {
   const m = which.match(/(\d+)\D+(\d+)/);
-  if (!m) throw new Error(`Give the lecture as week and order, e.g. W13L1.`);
+  if (!m) throw new Error("Give the lecture as week and order, e.g. W13L1.");
   const key = workKey({ week: Number(m[1]), order: Number(m[2]), date: "" });
   const status = join(courseDir, "work", key, "status.json");
   if (!existsSync(status)) throw new Error(`No lecture waiting in ${join(courseDir, "work", key)}. Run "add" first.`);
@@ -95,8 +93,7 @@ function tagFromStatus(courseDir: string, which: string): LectureTag {
 }
 
 async function main() {
-  const opt = (options: ParseArgsOptionsConfig, allowPositionals = false) =>
-    parseArgs({ args: rest, options, allowPositionals });
+  const opt = (options: ParseArgsOptionsConfig, allowPositionals = false) => parseArgs({ args: rest, options, allowPositionals });
 
   switch (command) {
     // ---------------------------------------------------------------- notes pipeline
@@ -117,9 +114,8 @@ async function main() {
       const { values: v } = opt({
         course: { type: "string" }, recording: { type: "string" }, transcript: { type: "string" },
         slides: { type: "string", multiple: true, default: [] }, date: { type: "string" },
-        week: { type: "string" }, order: { type: "string" }, model: { type: "string" }, effort: { type: "string" },
-        transcriber: { type: "string", default: "assemblyai" }, "notes-by": { type: "string", default: "anthropic" },
-        "dry-run": { type: "boolean", default: false },
+        week: { type: "string" }, order: { type: "string" },
+        transcriber: { type: "string", default: "assemblyai" }, "dry-run": { type: "boolean", default: false },
       });
       if (!v.course) throw new Error(usage);
       const run = await addLecture({
@@ -130,19 +126,11 @@ async function main() {
         date: v.date as string | undefined,
         week: v.week ? Number(v.week) : undefined,
         order: v.order ? Number(v.order) : undefined,
-        model: v.model as string | undefined,
-        effort: v.effort as "medium" | undefined,
         transcriber: v.transcriber as Transcriber,
-        notesBy: v["notes-by"] as NotesBy,
         dryRun: Boolean(v["dry-run"]),
         log: say,
       });
-      for (const w of run.warnings) say(`Warning: ${w}`);
-      if (run.requestDir) {
-        const tag = `W${run.tag.week}L${run.tag.order}`;
-        say(`\nAsk your assistant to follow ${join(run.requestDir, "system.md")} with ${join(run.requestDir, "user.md")} and the slides in ${join(run.requestDir, "slides")}, then save the notes and run:\n  npm run lode -- deliver --course ${v.course} --lecture ${tag} --file <notes.md>`);
-      }
-      if (run.state === "needs_review") process.exitCode = 2;
+      if (run.requestDir) say(`\nAsk your agent: "Write the notes for the waiting lecture" (AGENTS.md tells it how).`);
       return;
     }
     case "deliver": {
@@ -181,11 +169,11 @@ async function main() {
       const f = join(String(v.course), "costs.jsonl");
       if (!existsSync(f)) return say("No lectures processed yet.");
       const rows = readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-      const ready = rows.filter((r) => r.state === "ready");
-      const total = rows.reduce((a, r) => a + r.totalUsd, 0);
-      const minutes = rows.reduce((a, r) => a + (r.audioMinutes ?? 0), 0);
-      say(`${rows.length} run(s), ${ready.length} ready, ${Math.round(minutes)} min of recording.`);
-      say(`Total API cost $${total.toFixed(2)}; per ready lecture $${ready.length ? (total / ready.length).toFixed(2) : "–"}.`);
+      const waiting = rows.filter((r) => r.state === "waiting_for_notes");
+      const speech = waiting.reduce((a, r) => a + (r.speechUsd ?? 0), 0);
+      const minutes = waiting.reduce((a, r) => a + (r.audioMinutes ?? 0), 0);
+      say(`${waiting.length} lecture(s) transcribed, ${Math.round(minutes)} min of recording, $${speech.toFixed(2)} for transcription.`);
+      say(`${rows.filter((r) => r.state === "ready").length} set(s) of notes delivered (written by your agent, no cost here).`);
       return;
     }
 
@@ -193,41 +181,31 @@ async function main() {
     case "practice": {
       const { values: v } = opt({
         course: { type: "string" }, lecture: { type: "string" }, count: { type: "string", default: "5" },
-        "past-paper": { type: "string", multiple: true, default: [] }, quiz: { type: "boolean", default: false },
+        "past-paper": { type: "string", multiple: true, default: [] },
       });
       if (!v.course) throw new Error(usage);
       const { course, lectures } = await lecturesFor(String(v.course), v.lecture as string | undefined);
-      const chosen = v.lecture ? lectures : lectures.slice(-10);
-      say(`Writing ${v.count} questions from ${chosen.length} lecture(s)…`);
-      const qs = await practiceQuestions(course, chosen, { count: Number(v.count), pastPapers: v["past-paper"] as string[] });
-      const dir = await studyDir(String(v.course));
-      const base = join(dir, `practice-${stamp()}`);
-      await writeFile(`${base}.json`, JSON.stringify(qs, null, 2));
-      if (!v.quiz) {
-        const md = [`# ${course.code} practice`, "", ...qs.flatMap((q, i) => [`## ${i + 1}. ${q.prompt}`, "", `<details><summary>Model answer (${q.ref})</summary>`, "", q.answer, "", "</details>", ""])];
-        await writeFile(`${base}.md`, md.join("\n"));
-        return say(`Saved ${base}.md`);
-      }
-      await quiz(qs, course.language);
-      return;
+      const s = stamp();
+      const out = join(await studyDir(String(v.course)), `practice-${s}.md`);
+      const task = practiceTask(course, v.lecture ? lectures : lectures.slice(-10), { count: Number(v.count), pastPapers: v["past-paper"] as string[], out });
+      return writeTask(join(await studyDir(String(v.course), "tasks"), `practice-${s}.md`), task);
     }
     case "ask": {
       const { values: v, positionals } = opt({ course: { type: "string" } }, true);
       const question = positionals.join(" ").trim();
       if (!v.course || question.length < 3) throw new Error(usage);
       const { course, lectures } = await lecturesFor(String(v.course));
-      const chosen = relevantLectures(lectures, question, 6, 4);
-      const a = await askCourse(course, chosen, question);
-      say(`\n${a.answer}\n`);
-      if (a.covered && a.sources.length) say(`Sources: ${a.sources.join(", ")}`);
-      return;
+      const task = askTask(course, question, relevantLectures(lectures, question, 6, 4), lectures);
+      return writeTask(join(await studyDir(String(v.course), "tasks"), `ask-${stamp()}.md`), task);
     }
     case "oral": {
       const { values: v } = opt({ course: { type: "string" }, lecture: { type: "string" }, count: { type: "string", default: "5" } });
       if (!v.course) throw new Error(usage);
       const { course, lectures } = await lecturesFor(String(v.course), v.lecture as string | undefined);
-      await oral(course, v.lecture ? lectures : lectures.slice(-8), Number(v.count));
-      return;
+      const s = stamp();
+      const out = join(await studyDir(String(v.course)), `oral-${s}.md`);
+      const task = oralTask(course, v.lecture ? lectures : lectures.slice(-8), { count: Number(v.count), out });
+      return writeTask(join(await studyDir(String(v.course), "tasks"), `oral-${s}.md`), task);
     }
     case "cards": {
       const { values: v } = opt({ course: { type: "string" } });
@@ -284,30 +262,55 @@ async function main() {
       if (overloadedDays.length) say(`${overloadedDays.length} day(s) go over ${v.minutes} min: start earlier or add study days.`);
       return;
     }
+    case "grade": {
+      const { values: v, positionals } = opt({ followup: { type: "boolean", default: false } }, true);
+      const scores = positionals.map(Number);
+      if (!scores.length || scores.some((s) => !Number.isFinite(s))) throw new Error("Give one or more scores from 0 to 100.");
+      for (const s of scores) say(`${s} → ${grade(scoreToGrade(s), scoreToGrade(s) === 30 && isLode(s))}`);
+      if (scores.length > 1) {
+        const o = oralOutcome(scores, Boolean(v.followup));
+        say(`Oral exam: average ${o.average.toFixed(1)} → ${grade(o.grade, o.lode)}${v.followup ? " (a follow-up was asked, so no lode)" : ""}`);
+      }
+      return;
+    }
 
     // ---------------------------------------------------------------- research and writing
     case "research": {
       const { values: v, positionals } = opt({ kind: { type: "string", default: "report" }, language: { type: "string", default: "English" }, out: { type: "string" } }, true);
       const question = positionals.join(" ").trim();
       if (question.length < 10) throw new Error(usage);
-      const { sources, brief } = await researchBrief(question, { kind: v.kind as WorkKind, language: String(v.language), log: say });
-      const out = (v.out as string | undefined) ?? `brief-${stamp()}.md`;
-      await writeFile(out, briefMarkdown(question, sources, brief));
-      const src = out.replace(/\.md$/, "") + ".sources.json";
-      await writeFile(src, JSON.stringify(sources, null, 2));
-      return say(`Saved ${out} and ${src}`);
+      const s = stamp();
+      const out = (v.out as string | undefined) ?? `brief-${s}.md`;
+      return writeTask(`research-task-${s}.md`, researchTask(question, { kind: v.kind as WorkKind, language: String(v.language), out }));
+    }
+    case "sources": {
+      const { values: v, positionals } = opt({ out: { type: "string" }, "from-year": { type: "string" } }, true);
+      if (!positionals.length || !v.out) throw new Error(usage);
+      const found = (await searchWorks(positionals, 8, v["from-year"] ? Number(v["from-year"]) : undefined)).slice(0, 20);
+      const sources: Source[] = found.map((x, i) => ({ ...x, n: i + 1 }));
+      await writeFile(String(v.out), JSON.stringify(sources, null, 2));
+      for (const x of sources) say(`[${x.n}] ${x.title} (${x.authors}, ${x.year ?? "n.d."})`);
+      say(`\n${sources.length} paper(s) with abstracts in ${v.out}`);
+      if (sources.length < 3) say("Fewer than 3: try broader searches.");
+      return;
+    }
+    case "cites": {
+      const { values: v, positionals } = opt({ sources: { type: "string" } }, true);
+      const file = positionals[0];
+      if (!file || !v.sources) throw new Error(usage);
+      const count = (JSON.parse(readFileSync(String(v.sources), "utf8")) as Source[]).length;
+      const r = checkBriefCites(await readFile(file, "utf8"), count);
+      await writeFile(file, r.text);
+      return say(r.removed ? `Removed ${r.removed} citation(s) to papers that weren't retrieved.` : "Every citation points to a retrieved paper.");
     }
     case "review": {
-      const { values: v, positionals } = opt({ sources: { type: "string" }, title: { type: "string" }, out: { type: "string" } }, true);
+      const { values: v, positionals } = opt({ sources: { type: "string" }, out: { type: "string" } }, true);
       const file = positionals[0];
       if (!file) throw new Error(usage);
-      const draft = (await readFile(file, "utf8")).trim();
-      if (draft.split(/\s+/).length < 40) throw new Error("Give at least 40 words to review.");
-      const sources = sourcesFrom(v.sources as string | undefined);
-      const r = await reviewWriting(draft, { title: v.title as string | undefined, sources });
-      const out = (v.out as string | undefined) ?? file.replace(/(\.\w+)?$/, ".review.md");
-      await writeFile(out, reviewMarkdown(r, sources));
-      return say(`Saved ${out}`);
+      // Saved in the current folder: next to the draft could be a course's lectures/ folder, which merge reads.
+      const name = basename(file).replace(/(\.\w+)?$/, "");
+      const out = (v.out as string | undefined) ?? `${name}.review.md`;
+      return writeTask(`${name}.review-task.md`, reviewTask(file, { sources: v.sources as string | undefined, out }));
     }
     case "outline": {
       const { values: v } = opt({
@@ -324,13 +327,13 @@ async function main() {
         lectures = relevantLectures(c.lectures, `${v.title} ${v.assignment ?? ""}`, 6, 4);
         language ??= c.course.language;
       }
-      const sections = await outline({
-        kind, title: String(v.title), assignment: v.assignment as string | undefined, size: v.size ? Number(v.size) : undefined,
-        language, lectures, sources: sourcesFrom(v.sources as string | undefined),
-      });
-      const out = (v.out as string | undefined) ?? `outline-${stamp()}.md`;
-      await writeFile(out, outlineMarkdown(String(v.title), kind, sections));
-      return say(`Saved ${out}`);
+      const s = stamp();
+      const out = (v.out as string | undefined) ?? `outline-${s}.md`;
+      return writeTask(`outline-task-${s}.md`, outlineTask({
+        kind, title: String(v.title), assignment: v.assignment as string | undefined,
+        size: v.size ? Number(v.size) : kind === "presentation" ? 10 : 2500, language: language ?? "English",
+        lectures, sources: v.sources as string | undefined, out,
+      }));
     }
     default:
       say(usage);
@@ -338,56 +341,7 @@ async function main() {
   }
 }
 
-async function quiz(qs: Question[], language: string) {
-  const r = rl();
-  try {
-    say("Answer each question; an empty line sends it. Ctrl+C stops.\n");
-    for (const [i, q] of qs.entries()) {
-      say(`${i + 1}. ${q.prompt}`);
-      const answer = await readAnswer(r);
-      if (!answer) { say(`Model answer (${q.ref}):\n${q.answer}\n`); continue; }
-      const m = await markAnswer(q, answer, language);
-      say(`\n${m.score}/100 · ${grade(m.grade, m.lode)}\n${m.feedback}\n`);
-    }
-  } finally {
-    r.close();
-  }
-}
-
-async function oral(course: { code: string; title: string; language: string }, lectures: Lecture[], count: number) {
-  const lang = oralLang(course.language);
-  say("The Professor is preparing the questions…");
-  const qs = await oralQuestions(course, lectures, count);
-  const r = rl();
-  const finals: number[] = [];
-  let anyFollowup = false;
-  try {
-    say("Answer each question; an empty line sends it.\n");
-    for (const [i, q] of qs.entries()) {
-      say(`${i + 1}. ${q.q}`);
-      let mark = await markOral(q, q.q, await readAnswer(r), lang, false);
-      say(`\n${mark.comment}`);
-      if (mark.followup) {
-        anyFollowup = true;
-        say(`\n${mark.followup}`);
-        mark = await markOral(q, mark.followup, await readAnswer(r), lang, true);
-        say(`\n${mark.comment}`);
-      }
-      say(`${mark.score}/100 · Tip: ${mark.tip}${mark.missing.length ? `\nMissing: ${mark.missing.join("; ")}` : ""}\n`);
-      finals.push(mark.score);
-    }
-  } finally {
-    r.close();
-  }
-  const out = oralResult(finals, anyFollowup);
-  say(`Average ${out.average.toFixed(0)}/100 → ${grade(out.grade, out.lode)}`);
-}
-
-main()
-  .then(() => {
-    if (spent.usd > 0) say(`(Claude cost: $${spent.usd.toFixed(3)})`);
-  })
-  .catch((e: Error) => {
-    console.error(e.message);
-    process.exitCode = 1;
-  });
+main().catch((e: Error) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

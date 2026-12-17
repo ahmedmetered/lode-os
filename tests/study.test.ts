@@ -3,17 +3,15 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type Anthropic from "@anthropic-ai/sdk";
 import { initCourse } from "../src/pipeline/pipeline.ts";
 import { headerLine, sentinelLine, type LectureTag } from "../src/pipeline/lecture.ts";
-import { setClient, spent } from "../src/study/claude.ts";
 import { findLecture, keywords, loadLectures, relevantLectures } from "../src/study/course.ts";
-import { askCourse, markAnswer } from "../src/study/practice.ts";
+import { askTask, oralTask, practiceTask, researchTask } from "../src/study/tasks.ts";
 import { cardsFromNotes } from "../src/study/cards.ts";
 import { formulasFromNotes } from "../src/study/formulas.ts";
 import { datesIn, findDeadlines } from "../src/study/deadlines.ts";
 import { isLode, oralOutcome, scoreToGrade } from "../src/study/grading.ts";
-import { cleanCites, keepCites } from "../src/study/research.ts";
+import { checkBriefCites, keepCites } from "../src/study/research.ts";
 import { cardsCsv, deadlinesIcs } from "../src/study/export.ts";
 
 /** A lecture about one topic, with a card-able point, a formula and a dated admin item. */
@@ -41,25 +39,6 @@ async function course() {
   return dir;
 }
 
-function fakeClient(replies: unknown[]) {
-  const requests: any[] = [];
-  const client = {
-    beta: {
-      messages: {
-        async create(params: any) {
-          requests.push(params);
-          return {
-            model: params.model, stop_reason: "end_turn",
-            content: [{ type: "text", text: JSON.stringify(replies[requests.length - 1]) }],
-            usage: { input_tokens: 10_000, output_tokens: 1_000 },
-          };
-        },
-      },
-    },
-  } as unknown as Anthropic;
-  return { client, requests };
-}
-
 test("a course folder loads its lectures with refs, dates and titles", async () => {
   const { course: c, lectures } = await loadLectures(await course());
   assert.equal(c.exam, "20/01/2027");
@@ -79,28 +58,24 @@ test("asking picks the lectures that mention the question's words", async () => 
   assert.deepEqual(relevantLectures(lectures, "quantum gravity", 3, 1).map((l) => l.ref), ["SIG W2 L1"]);
 });
 
-test("ask sends the notes, labelled, and asks for JSON", async () => {
-  const { course: c, lectures } = await loadLectures(await course());
-  const { client, requests } = fakeClient([{ answer: "It decomposes a signal into frequencies.", sources: ["SIG W2 L1"], covered: true }]);
-  setClient(client);
-  const before = spent.usd;
-  const a = await askCourse(c, lectures, "What is the Fourier transform?");
-  setClient(null);
-  assert.equal(a.covered, true);
-  const req = requests[0];
-  assert.equal(req.output_config.format.type, "json_schema");
-  assert.match(req.messages[0].content[0].text, /<lecture ref="SIG W1 L1">/);
-  assert.deepEqual(req.messages[0].content.at(-2).cache_control, { type: "ephemeral" });
-  assert.ok(spent.usd > before);
-});
-
-test("marking turns the score into an Italian grade", async () => {
-  const { client } = fakeClient([{ score: 100, feedback: "Complete." }, { score: 40, feedback: "Missing the definition." }]);
-  setClient(client);
-  const q = { prompt: "Define linearity.", answer: "Superposition holds.", ref: "SIG W1 L1" };
-  assert.deepEqual(await markAnswer(q, "Superposition…", "English"), { score: 100, grade: 30, lode: true, feedback: "Complete." });
-  assert.equal((await markAnswer(q, "No idea", "English")).grade, null);
-  setClient(null);
+test("tasks name the files to read, the rules and where to save", async () => {
+  const dir = await course();
+  const { course: c, lectures } = await loadLectures(dir);
+  const ask = askTask(c, "What is the Fourier transform?", relevantLectures(lectures, "fourier transform", 1, 1), lectures);
+  assert.match(ask, /> What is the Fourier transform\?/);
+  assert.ok(ask.indexOf("SIG_w02_1.md") < ask.indexOf("SIG_w01_1.md"), "the relevant lecture comes first");
+  assert.match(ask, /only the lecture notes/);
+  const practice = practiceTask(c, lectures, { count: 3, pastPapers: ["exam.pdf"], out: "study/practice.md" });
+  assert.match(practice, /Write 3 exam practice questions/);
+  assert.match(practice, /`exam\.pdf`/);
+  assert.match(practice, /Save the questions to `study\/practice\.md`/);
+  assert.match(practice, /60 → 18, 80 → 24, 100 → 30/);
+  const oral = oralTask({ ...c, language: "Italian" }, lectures, { count: 5, out: "study/oral.md" });
+  assert.match(oral, /il Professore/);
+  assert.match(oral, /follow-up never gets a follow-up/);
+  const research = researchTask("How does aliasing affect audio sampling?", { kind: "report", language: "English", out: "brief.md" });
+  assert.match(research, /lode -- sources "first search"[^\n]*--out brief\.sources\.json/);
+  assert.match(research, /lode -- cites brief\.md --sources brief\.sources\.json/);
 });
 
 test("grades: below 60 fails, 60 → 18, 100 → 30, lode from 95; a follow-up rules out lode", () => {
@@ -128,11 +103,9 @@ test("cards, formulas and deadlines come straight from the notes", async () => {
 
 test("research briefs keep only citations to sources that were retrieved", () => {
   assert.equal(keepCites("Known [1, 7]. Unknown [9].", 3), "Known [1]. Unknown.");
-  const b = cleanCites({
-    summary: "S [2] [5]", themes: [{ title: "T", text: "x [1]", cites: [1, 4] }], debates: [], gaps: [],
-    questions: [], outline: [], reading: [{ n: 3, why: "" }, { n: 8, why: "" }],
-  }, 3);
-  assert.equal(b.summary, "S [2]");
-  assert.deepEqual(b.themes[0].cites, [1]);
-  assert.deepEqual(b.reading.map((r) => r.n), [3]);
+  const brief = "# Q\n\nA claim [2, 7] and a made-up one [5].\n\n## Sources\n\n1. One\n2. Two\n3. Three\n";
+  const r = checkBriefCites(brief, 3);
+  assert.equal(r.removed, 2);
+  assert.match(r.text, /A claim \[2\] and a made-up one\./);
+  assert.match(r.text, /## Sources\n\n1\. One/);
 });

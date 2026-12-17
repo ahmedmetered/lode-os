@@ -16,6 +16,8 @@ export interface Lecture {
   date: string;
   title: string;
   markdown: string;
+  /** The lecture file, for agents to read. */
+  path: string;
 }
 
 export const lectureRef = (code: string, week: number, order: number) => `${code} W${week} L${order}`;
@@ -33,6 +35,7 @@ export async function loadLectures(courseDir: string): Promise<{ course: Course;
     date: toISO(e.date),
     title: lectureTitle(parseNotes(e.rawContent)),
     markdown: e.rawContent,
+    path: join(dir, e.sourceFile),
   }));
   return { course, lectures };
 }

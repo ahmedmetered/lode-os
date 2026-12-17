@@ -2,7 +2,9 @@
 
 Turn a lecture recording and its slides into checked study notes. Each new lecture also updates one study guide for the whole course. Study tools then work on top of those notes: practice questions, an oral exam, flashcards, a formula sheet, deadlines, a study plan, and research and writing help.
 
-It runs on your computer from the command line. You bring your own keys, or no keys at all (see [Without API keys](#without-api-keys)).
+It runs on your computer from the command line, and it never calls an AI model itself. The AI work (writing the notes, practice questions, oral exams, research, writing feedback) is done by the coding agent you already use: Claude Code, Codex, Cursor, Gemini CLI or another. lode-os prepares each job as a task file, your agent does it, and lode-os checks the result.
+
+So there is no AI bill from lode-os: the AI work runs on your own agent subscription. The only optional paid service is AssemblyAI for transcription, and you can transcribe on your own computer for free instead.
 
 ## What you get per lecture
 
@@ -15,17 +17,18 @@ Each lecture becomes one Markdown file in a fixed six-part format (`rules/CONTEX
 5. Exam and project tips
 6. The technical deep-dive: the spoken explanation checked against the slides, with formulas in LaTeX
 
-Every file is checked against that format: the exact first line, all six sections present and filled in, and the completion line at the end. If the check fails, Claude gets one retry with the problems listed. If it fails again, the lecture is set aside for review and kept out of the course guide.
+Every file is checked against that format: the exact first line, all six sections present and filled in, and the completion line at the end. If the check fails, the lecture stays out of the course guide and the problems are listed, so your agent can fix the file and hand it back.
 
 After each lecture, the course folder is rebuilt with two files:
 
 - `<CODE>_context.md`: every lecture in order. This is the study guide, and it works well as a NotebookLM source.
-- `<CODE>_non_scientific_context.md`: only the topics, slides, admin news and tips. The next lecture's request includes it, so Claude knows what came before without paying to re-read every deep-dive.
+- `<CODE>_non_scientific_context.md`: only the topics, slides, admin news and tips. The next lecture's request includes it, so your agent knows what came before without re-reading every deep-dive.
 
 ## Setup
 
 You need:
 
+- **A coding agent** that can read files and run commands: Claude Code, Codex, Cursor, Gemini CLI or similar. It must be able to read PDFs if you have slides.
 - **Node.js 24 or newer.**
 - **FFmpeg** on your PATH. On Windows: `winget install Gyan.FFmpeg`. On macOS: `brew install ffmpeg`.
 
@@ -33,16 +36,15 @@ You need:
 git clone https://github.com/ahmedmetered/lode-os.git
 cd lode-os
 npm install
-cp .env.example .env   # then fill in the keys you use
+cp .env.example .env   # only needed for AssemblyAI or an OpenAlex key
 ```
 
-Keys:
+Keys (both optional):
 
-| Key | Used for | Needed? |
-|---|---|---|
-| `ANTHROPIC_API_KEY` | writing the notes, and every AI study tool | Not if you use Claude Code for the notes (see below) |
-| `ASSEMBLYAI_API_KEY` | speech to text (EU endpoint) | Not if you transcribe locally |
-| `OPENALEX_API_KEY` | `research`: a free key gives you your own daily limit | Optional |
+| Key | Used for |
+|---|---|
+| `ASSEMBLYAI_API_KEY` | Speech to text on AssemblyAI's EU endpoint. Without it, use `--transcriber local`. |
+| `OPENALEX_API_KEY` | Finding papers for `research`. A free key gives you your own daily limit. |
 
 ## Quick start
 
@@ -59,30 +61,27 @@ npm run lode -- add --course courses/SIG --recording ~/Videos/lecture.mp4 --slid
 1. Pulls the speech out of the recording as a small mono MP3.
 2. Transcribes it, with speaker labels.
 3. Works out the lecture's week and its order within that week. A second lecture on the same day becomes `W4L2`. Running the same date again replaces that lecture.
-4. Asks Claude for the notes. The request carries the rules, the slide PDFs, the transcript and the log of earlier lectures.
-5. Checks the result, with one retry if the check fails.
-6. Saves `lectures/SIG_w04_1.md` and rebuilds the course guide.
-7. Adds the real cost of the run to `costs.jsonl`.
+4. Writes a request for the notes to `work/w04_1/request/`: the rules, the slides, the transcript and the log of earlier lectures.
 
-Each lecture keeps its working files in `work/w04_1/`. If something fails, run the same command again: a finished transcript is reused, so you never pay twice for the speech.
+Then open the repo in your agent and say:
+
+> Write the notes for the waiting lecture.
+
+`AGENTS.md` tells the agent what to do. It writes the notes and hands them back with `deliver`, which:
+
+1. checks them against the format;
+2. saves `lectures/SIG_w04_1.md`;
+3. rebuilds the course guide.
+
+If the check fails, the agent gets the list of problems, fixes the file and delivers again.
+
+Each lecture keeps its working files in `work/w04_1/`. A finished transcript is reused, so you never transcribe the same lecture twice.
 
 Other options:
 
 - `--transcript file.txt`: use a transcript instead of a recording.
-- `--dry-run`: show what would be sent, and spend nothing.
-- `--model claude-sonnet-5-5`: about half the cost. The default is `claude-opus-5-5`.
-- `--effort low|medium|high`: how hard Claude thinks. The default is `medium`.
-
-## Without API keys
-
-- **Transcribe locally:** use `--transcriber local`. It's free and your audio never leaves your computer. Setup is in [Local transcription](#local-transcription).
-- **Notes from your coding agent** (Claude Code or any other, on your own subscription): use `--notes-by claude-code`. The request is written to `work/<lecture>/request/` and the lecture waits. Open the repo in your coding agent (Claude Code, Codex, Cursor, Gemini CLI and so on) and say *"write the notes for the waiting lecture"*. `AGENTS.md` tells it what to do. Then hand the notes back:
-
-  ```sh
-  npm run lode -- deliver --course courses/SIG --lecture W4L1 --file notes.md
-  ```
-
-  Delivered notes go through the same check and the same course rebuild.
+- `--transcriber local`: transcribe on your own computer, free (see below).
+- `--dry-run`: show what would happen, and spend nothing.
 
 ## Local transcription
 
@@ -129,23 +128,28 @@ Settings, in `.env`:
 
 These read the notes in `<course>/lectures/` and save what they make to `<course>/study/`.
 
-| Command | What it does | AI? |
+Commands marked **task** write a task file to `<course>/study/tasks/` and print what to tell your agent, for example *"Do the task in courses/SIG/study/tasks/oral-20261217-1030.md"*. The task names the files to read, the rules and where to save the result. You can also just ask your agent ("give me an oral exam on SIG"): `AGENTS.md` tells it to run the command and follow the task.
+
+| Command | What it does | |
 |---|---|---|
-| `practice --course <dir> [--lecture W3L1] [--count 5] [--past-paper exam.pdf]… [--quiz]` | Exam-style questions with model answers, each pointing to the lecture and slide. With past papers, it matches their style. `--quiz` asks the questions one at a time, marks your answers out of 100 and gives the Italian 18–30 grade. | yes |
-| `ask --course <dir> "question"` | Answers from your notes only and cites the lectures it used. If the notes don't cover the question, it says so. | yes |
-| `oral --course <dir> [--lecture W3L1]` | An oral exam with an old-school professor. Your answers are marked against key points you never see. A thin answer gets one follow-up. You get a grade at the end, and "30 e lode" only without follow-ups. | yes |
-| `cards --course <dir>` | Flashcards from the bold points of the deep-dive and the exam tips, as a CSV for Anki. | no |
-| `formulas --course <dir>` | Every display formula in the notes, labelled with what it belongs to. | no |
-| `deadlines --course <dir>` | Dated items from the admin news, as an `.ics` file with a reminder the day before. | no |
-| `plan --course <dir>… [--minutes 120] [--days 1,2,3,4,5]` | A day-by-day plan up to each course's exam. It covers a first pass on every lecture, a review pass, an exam-tips sheet and a timed mock, spread over your study days. | no |
+| `practice --course <dir> [--lecture W3L1] [--count 5] [--past-paper exam.pdf]…` | Exam-style questions with model answers, each pointing to the lecture and slide. With past papers, they match their style. Afterwards the agent can quiz you, one question at a time, and mark your answers on the Italian 18–30 scale. | task |
+| `ask --course <dir> "question"` | Answers from your notes only, citing the lectures used. The lectures that mention the question's words most are listed first. If the notes don't cover the question, the agent says so. | task |
+| `oral --course <dir> [--lecture W3L1] [--count 5]` | An oral exam in the chat with an old-school professor. Your answers are marked against key points you never see. A thin answer gets one follow-up. You get a grade at the end, and "30 e lode" only without follow-ups. | task |
+| `cards --course <dir>` | Flashcards from the bold points of the deep-dive and the exam tips, as a CSV for Anki. | |
+| `formulas --course <dir>` | Every display formula in the notes, labelled with what it belongs to. | |
+| `deadlines --course <dir>` | Dated items from the admin news, as an `.ics` file with a reminder the day before. | |
+| `plan --course <dir>… [--minutes 120] [--days 1,2,3,4,5]` | A day-by-day plan up to each course's exam. It covers a first pass on every lecture, a review pass, an exam-tips sheet and a timed mock, spread over your study days. | |
+| `grade <score>… [--followup]` | Turns 0–100 scores into the Italian grade, so agents (and you) grade the same way. | |
 
 ## Research and writing
 
-| Command | What it does |
-|---|---|
-| `research "question" [--kind report\|thesis\|paper\|presentation]` | Plans searches from several angles, then finds papers on [OpenAlex](https://openalex.org). It writes a brief from their abstracts: themes, debates, gaps, research questions, an outline and what to read first. It cites only the papers it found, and removes any citation that points to a paper it didn't find. It also saves the sources as JSON. |
-| `review draft.md [--sources brief.sources.json]` | Feedback on your own writing: structure, claims that need a source, clarity and flow, and some sentences rewritten tighter. With `--sources`, it says which papers could back which claim. |
-| `outline --title "…" [--kind report\|presentation] [--course <dir>] [--sources …]` | Plans a report (by word count) or a presentation (by slides) from the assignment, your notes and your sources. |
+| Command | What it does | |
+|---|---|---|
+| `research "question" [--kind report\|thesis\|paper\|presentation]` | A cited literature brief. The agent plans searches from several angles, finds papers with `sources`, and writes the brief from their abstracts: themes, debates, gaps, research questions, an outline and what to read first. Then `cites` removes any citation to a paper that wasn't found. | task |
+| `sources "search" … --out papers.json [--from-year 2018]` | Finds up to 20 papers with abstracts on [OpenAlex](https://openalex.org), numbered. | |
+| `cites brief.md --sources papers.json` | Removes citations that point past the papers found. | |
+| `review draft.md [--sources papers.json]` | Feedback on your own writing: structure, claims that need a source, clarity and flow, and some sentences rewritten tighter. With `--sources`, it says which papers could back which claim. | task |
+| `outline --title "…" [--kind report\|presentation] [--course <dir>] [--sources …]` | Plans a report (by word count) or a presentation (by slides) from the assignment, your notes and your sources. | task |
 
 ## Course folder
 
@@ -155,26 +159,27 @@ courses/SIG/
   lectures/SIG_w04_1.md           one file per lecture
   SIG_context.md                  the full study guide
   SIG_non_scientific_context.md   the light log
-  costs.jsonl                     what each run cost
+  costs.jsonl                     transcription minutes and cost
   work/w04_1/                     audio, transcript, attempts, status
-  study/                          cards.csv, formulas.md, deadlines.ics, plan.md, practice-*.md
+  study/                          cards.csv, formulas.md, deadlines.ics, plan.md, practice-*.md, oral-*.md
+  study/tasks/                    the task files for your agent
 ```
 
 `courses/` and recordings are git-ignored, so your material stays on your computer. Where your data goes:
 
 - **AssemblyAI** (EU endpoint) receives the audio for transcription.
-- **Anthropic** receives the transcript, the slides and the notes.
-- **OpenAlex** receives your research question's search terms.
-- With `--transcriber local` and `--notes-by claude-code`, nothing goes to AssemblyAI, and the notes go only to your own assistant.
+- **Your agent's provider** sees what your agent reads: the transcript, the slides and the notes. That's whichever provider you already use.
+- **OpenAlex** receives the search terms for `research`.
+- With `--transcriber local`, nothing goes to AssemblyAI.
 
 ## Costs
 
-You pay the providers directly, at their list prices:
+lode-os itself costs nothing to run.
 
-- **Transcription:** AssemblyAI charges $0.23 an hour with speaker labels, so a 90-minute lecture costs about $0.35.
-- **Notes:** the cost depends on the length of the transcript and the slides. For example, a request of 100,000 tokens in and 15,000 out costs about $0.70 with Claude Opus 5.5, and about half that with Sonnet 5.5. `--dry-run` estimates the size of the request before you pay anything.
+- **AI work:** runs on your own agent's subscription or plan.
+- **Transcription:** free with `--transcriber local`. With AssemblyAI, it's $0.23 an hour with speaker labels at list price, so about $0.35 for a 90-minute lecture.
 
-`npm run lode -- costs --course <dir>` shows what you have actually spent. The study tools print their cost after each command.
+`npm run lode -- costs --course <dir>` shows the minutes transcribed and what AssemblyAI cost.
 
 ## Tests
 
@@ -183,7 +188,7 @@ npm test
 npm run typecheck
 ```
 
-The tests use a fake Claude client and never call an API. If Python is installed, one test also checks that the TypeScript merge gives byte-for-byte the same output as `reference/merge_lectures.py`.
+The tests never call an API. If Python is installed, one test also checks that the TypeScript merge gives byte-for-byte the same output as `reference/merge_lectures.py`.
 
 ## Credits
 

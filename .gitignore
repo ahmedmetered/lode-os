@@ -9,3 +9,6 @@ courses/
 brief-*.md
 brief-*.sources.json
 outline-*.md
+*-task-*.md
+*.review-task.md
+*.review.md
