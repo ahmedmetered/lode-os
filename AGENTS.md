@@ -6,6 +6,20 @@ This repo holds a command-line tool (`src/`) and an app for the browser (`app/`,
 
 lode-os never calls an AI model: **you are the AI.** Its commands prepare the work and check the results; you do the thinking.
 
+## Setting up the app for someone
+
+They may never have used a terminal. Say what each step does in plain words, and ask before installing anything.
+
+1. **Check what's there:** `node -v` (24 or newer), `git --version`, and `docker info`, which fails if Docker isn't running. Help with what's missing. Docker Desktop is a large install, may need a restart, and has to be opened once by them.
+2. **Look for an earlier Lode:** if `docker volume ls` lists `lode-os_db`, its database already exists and only opens with the `app/.env` it was made with. Find that folder and use it. If you can't, stop and ask. **Never run `docker compose down -v` or delete that volume or `.env`:** it would delete their notes.
+3. **Install and build,** in the `app` folder: `npm install`, then `npm run setup`. The setup writes `.env`, starts the database and builds the app. The first time takes several minutes. npm may warn about install scripts it skipped: Lode works without them. Don't print what's in `.env`.
+4. **Have them start it in a terminal window of their own,** because Lode stops when that window closes. Give them the exact commands with the full path: `cd` into the `app` folder, then `npm start`. If you start it yourself, tell them that it stops when you do.
+5. **Check that it answers** at http://localhost:3400. If port 3400 or 3401 is taken, see "Settings" in `app/README.md`; don't stop another program to free it.
+6. **Connect yourself.** In Claude Code: `claude mcp add --transport http --scope user lode http://localhost:3400/api/mcp`. Then they open a new Claude Code session, type `/mcp`, choose `lode`, and press **Allow** on the page that opens. That click is theirs to make.
+7. **Finish by telling them** how to start Lode again after a restart (Docker Desktop first, then the commands from step 4), and to add their first course.
+
+Lode has no sign-in. Don't put it on the internet or on their network as part of the setup.
+
 ## Writing notes for a waiting lecture
 
 `npm run lode -- add …` transcribes a lecture and leaves it waiting for its notes, which you write.

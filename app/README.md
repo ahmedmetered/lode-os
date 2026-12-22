@@ -4,7 +4,7 @@ The same idea as the command-line tool one folder up, as an app in your browser:
 
 ## Set up
 
-You need:
+Claude Code can do this for you: see [Set up the app with Claude](../README.md#set-up-the-app-with-claude). By hand, you need:
 
 - **Node.js 24 or newer**
 - **Docker Desktop** (or Docker with Compose), running. Lode keeps its database there.

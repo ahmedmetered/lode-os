@@ -11,6 +11,23 @@ Neither ever calls an AI model itself. The AI work (writing the notes, practice 
 
 So there is no AI bill from lode-os: the AI work runs on your own agent subscription. The only optional paid service is AssemblyAI for transcription, and you can transcribe on your own computer for free instead.
 
+## Set up the app with Claude
+
+You don't have to type the setup commands yourself: [Claude Code](https://code.claude.com/docs/en/overview) can do it.
+
+1. **Install three things:** Claude Code, [Node.js](https://nodejs.org) 24 or newer, and [Docker Desktop](https://www.docker.com/products/docker-desktop/). Open Docker Desktop once and leave it running. If you get stuck on one, ask Claude Code for help with it.
+2. **Open a terminal, type `claude`, and paste this:**
+
+   > Set up the lode-os app on this computer. Download https://github.com/ahmedmetered/lode-os into my home folder, then follow "Setting up the app for someone" in its AGENTS.md. Explain each step in plain words, and ask me before you install anything else.
+
+3. **Do the two steps Claude can't do for you,** when it tells you to: start Lode in a terminal window of your own, and press **Allow** to let Claude save its work there.
+
+Then open http://localhost:3400, add a course and a lecture, and paste the sentence Lode gives you into Claude Code.
+
+**After a restart:** open Docker Desktop, then run `npm start` in the `lode-os/app` folder, or ask Claude for the exact command.
+
+Use Claude Code, not the claude.ai website, which can't reach your computer. Other coding agents can follow the same steps, but the connection has only been tried with Claude. To do it by hand, see [the app's README](app/README.md).
+
 ## What you get per lecture
 
 Each lecture becomes one Markdown file in a fixed six-part format (`rules/CONTEXT_RULES.md`):
@@ -29,7 +46,7 @@ After each lecture, the course folder is rebuilt with two files:
 - `<CODE>_context.md`: every lecture in order. This is the study guide, and it works well as a NotebookLM source.
 - `<CODE>_non_scientific_context.md`: only the topics, slides, admin news and tips. The next lecture's request includes it, so your agent knows what came before without re-reading every deep-dive.
 
-## Setup
+## Set up the command line
 
 You need:
 
