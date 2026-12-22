@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Lode",
+  "version": "0.7.0",
+  "description": "Bring recordings, slides, announcements, lessons and exam dates from your university's pages into Lode.",
+  "action": { "default_title": "Bring this page into Lode", "default_icon": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png" } },
+  "side_panel": { "default_path": "send.html" },
+  "minimum_chrome_version": "116",
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
+  "background": { "service_worker": "background.js" },
+  "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" },
+  "permissions": ["activeTab", "scripting", "storage", "sidePanel"],
+  "host_permissions": ["http://localhost/*"],
+  "optional_host_permissions": ["https://*/*"]
+}

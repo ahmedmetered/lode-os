@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+/* Warm paper ground, plum-black ink, a wide rounded display face for headings, pill buttons with
+   a hard offset shadow. Course colour means "this course". */
+
+@theme {
+  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-unbounded), var(--font-grotesk), ui-sans-serif, sans-serif;
+}
+
+:root {
+  --ground: #fff9f0;
+  --panel: #f6eedf;
+  --panel-2: #ece1cb;
+  --ink: #1a1424;
+  --ink-2: #3f3749;
+  --ink-3: #5e5469;
+  --rule: #ddd1bb;
+  --rule-strong: #1a1424;
+  --inverse: #1a1424;
+  --on-inverse: #fff9f0;
+  --focus: #0062b0;
+  --warn-bg: #ffe9a8;
+  --warn-ink: #5a4100;
+  --stop-bg: #ffdcd6;
+  --stop-ink: #a3170c;
+  --go: #00804a;
+  --shadow: #1a1424;
+  --gold: #ffc20e; --gold-on: #1a1424; --pink: #ff7ab8;
+  color-scheme: light;
+}
+
+/* Dark: chosen in the theme switch (data-theme="dark"), or the device's setting unless light was chosen. */
+:root[data-theme="dark"] {
+  --ground: #17131e;
+  --panel: #221d2c;
+  --panel-2: #2f2839;
+  --ink: #fff4e3;
+  --ink-2: #ddd2c2;
+  --ink-3: #ab9fb6;
+  --rule: #3e3549;
+  --rule-strong: #fff4e3;
+  --inverse: #fff4e3;
+  --on-inverse: #17131e;
+  --focus: #6fb2ff;
+  --warn-bg: #3b2f08;
+  --warn-ink: #ffd968;
+  --stop-bg: #3d1713;
+  --stop-ink: #ff9b8f;
+  --go: #4cc98a;
+  --shadow: #000000;
+  --gold: #ffd23f; --gold-on: #17131e; --pink: #ff8cc4;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #17131e;
+    --panel: #221d2c;
+    --panel-2: #2f2839;
+    --ink: #fff4e3;
+    --ink-2: #ddd2c2;
+    --ink-3: #ab9fb6;
+    --rule: #3e3549;
+    --rule-strong: #fff4e3;
+    --inverse: #fff4e3;
+    --on-inverse: #17131e;
+    --focus: #6fb2ff;
+    --warn-bg: #3b2f08;
+    --warn-ink: #ffd968;
+    --stop-bg: #3d1713;
+    --stop-ink: #ff9b8f;
+    --go: #4cc98a;
+    --shadow: #000000;
+    --gold: #ffd23f; --gold-on: #17131e; --pink: #ff8cc4;
+    color-scheme: dark;
+  }
+}
+
+html { background: var(--ground); color: var(--ink); }
+body { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; font-variation-settings: "wdth" 100; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--gold); color: var(--gold-on); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+button[data-pending] { opacity: 0.6; cursor: progress; }
+input, select, textarea { caret-color: var(--focus); }
+* { scrollbar-color: var(--ink-3) transparent; scrollbar-width: thin; }
+a { text-underline-offset: 3px; }
+
+/* Components sit in a layer so Tailwind utilities on the same element can override them. */
+@layer components {
+.skip-link { position: absolute; left: -9999px; }
+.skip-link:focus { left: 1rem; top: 1rem; z-index: 50; background: var(--inverse); color: var(--on-inverse); padding: 0.6rem 0.9rem; font-weight: 700; border-radius: 999px; }
+
+/* Type: Unbounded for display, Archivo for everything else */
+.t-display { font-family: var(--font-display); font-size: clamp(1.8rem, 1.25rem + 2vw, 3rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.035em; text-wrap: balance; }
+.t-title { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; text-wrap: balance; }
+.t-head { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.t-meta { font-size: 0.84rem; color: var(--ink-3); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-2); }
+
+/* Signage panels and rules */
+.panel { background: var(--panel); border-radius: 18px; }
+/* A sticker: outlined card with a hard shadow, for the moments worth a little noise */
+.sticker { background: var(--ground); border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: 5px 5px 0 var(--shadow); }
+
+/* Line badge: the square with the course code, like a line number on a sign */
+.badge { display: inline-grid; place-items: center; min-width: 2.6rem; height: 1.75rem; padding: 0 0.4rem; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.02em; font-variation-settings: "wdth" 85; border-radius: 8px; line-height: 1; }
+.badge-lg { min-width: 3.4rem; height: 2.4rem; font-size: 1.05rem; border-radius: 10px; }
+
+/* Buttons: pills with a hard shadow that press in */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1.15rem; font-weight: 750; font-size: 0.92rem; border: 2px solid var(--rule-strong); background: var(--ground); color: var(--ink); cursor: pointer; border-radius: 999px; white-space: nowrap; box-shadow: 3px 3px 0 var(--shadow); transition: background 120ms, color 120ms, transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 120ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.btn:hover { background: var(--panel-2); transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow); }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shadow); }
+.btn-primary { background: var(--inverse); color: var(--on-inverse); }
+.btn-primary:hover { background: var(--ink-2); border-color: var(--ink-2); }
+.btn-pop { background: var(--gold); color: #1a1424; border-color: #1a1424; }
+.btn-pop:hover { background: color-mix(in oklab, var(--gold) 82%, white); }
+.btn-small { min-height: 2.2rem; padding: 0 0.8rem; font-size: 0.84rem; box-shadow: 2px 2px 0 var(--shadow); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.btn:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.link { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; }
+
+/* Forms */
+.field { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.86rem; font-weight: 750; }
+.input { min-height: 2.6rem; padding: 0 0.75rem; border: 2px solid var(--rule); border-bottom-color: var(--ink-3); background: var(--ground); color: var(--ink); font-weight: 500; font-size: 0.92rem; width: 100%; border-radius: 12px; }
+/* The browser's own arrow sits against the edge: draw one with the same space as the text has. */
+select.input { appearance: none; padding-right: 2.5rem; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(-45deg, transparent 50%, var(--ink) 50%); background-size: 6px 6px; background-position: right 1.25rem center, right calc(1.25rem - 6px) center; background-repeat: no-repeat; }
+@media (forced-colors: active) { select.input { appearance: auto; padding-right: .75rem; background-image: none; } }
+textarea.input { padding: 0.55rem 0.75rem; }
+.input:hover { border-color: var(--ink-3); }
+.input:focus { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--ink); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); width: 1.25rem; height: 1.25rem; }
+input[type="file"].input { padding-top: 0.45rem; }
+input[type="file"]::file-selector-button { font: inherit; font-weight: 750; border: 0; background: var(--inverse); color: var(--on-inverse); padding: 0.25rem 0.8rem; margin-right: 0.7rem; border-radius: 999px; cursor: pointer; }
+
+/* Status tags */
+.tag { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.5rem; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.02em; border-radius: 999px; white-space: nowrap; border: 1.5px solid currentColor; }
+.tag-work { color: var(--ink-2); }
+.tag-wait { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+.tag-bad { background: var(--stop-bg); color: var(--stop-ink); border-color: transparent; }
+.tag-ok { color: var(--go); }
+
+/* A course's lecture list as a simple timeline: a thin rule, a dot per lecture, a sparkle at the exam */
+.vline { position: relative; padding-left: 2.75rem; }
+.vline::before { content: ""; position: absolute; left: calc(1.15rem - 1.5px); top: 0.4rem; bottom: 0.4rem; width: 3px; border-radius: 999px; background: var(--rule); }
+.vstation { position: absolute; left: -1.6rem; top: 1.15rem; width: 15px; height: 15px; transform: translateX(-50%); border-radius: 999px; background: var(--ground); border: 3px solid var(--line); }
+.vstation.studied { background: var(--line); }
+.vstation.pending { border-style: dashed; border-color: var(--ink-3); }
+.vstation.alert { border-color: var(--stop-ink); }
+
+/* Day capacity band (it cannot overflow: the overflow is drawn past the end as a warning) */
+.cap { display: flex; height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+.cap > span { display: block; height: 100%; background: var(--ink); }
+.cap > span.done { background: var(--go); }
+.cap > span.over { background: var(--stop-ink); }
+
+.bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--ink); }
+.bar-indeterminate > span { width: 30%; animation: slide 1.6s ease-in-out infinite; }
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+
+/* Navigation: a directory board */
+.dir-link { display: flex; align-items: center; gap: 0.7rem; min-height: 2.6rem; padding: 0 0.75rem; font-weight: 750; font-size: 0.98rem; color: var(--ink); border-radius: 999px; }
+.dir-link:hover { background: var(--panel-2); }
+.dir-link[aria-current="page"] { background: var(--inverse); color: var(--on-inverse); }
+
+/* Course line-colour picker: native radios, square plates in the line colour. */
+.swatch { display: flex; flex-direction: column; gap: 0.4rem; cursor: pointer; font-size: 0.8rem; font-weight: 700; line-height: 1.2; color: var(--ink-2); }
+.swatch-plate { display: grid; place-items: center; height: 2.6rem; border-radius: 12px; font-weight: 800; font-size: 0.92rem; font-variation-settings: "wdth" 85; outline: 3px solid transparent; outline-offset: 2px; }
+.swatch:hover .swatch-plate { outline-color: var(--rule); }
+.swatch:has(:checked) .swatch-plate { outline-color: var(--ink); }
+.swatch:has(:checked) .swatch-name { color: var(--ink); font-weight: 800; }
+.swatch:has(:focus-visible) .swatch-plate { outline-color: var(--focus); }
+.swatch:has(:checked:focus-visible) .swatch-name { text-decoration: underline 3px var(--focus); text-underline-offset: 3px; }
+.tab { display: inline-flex; align-items: center; min-height: 2.6rem; padding: 0 0.15rem; border-bottom: 4px solid transparent; font-weight: 750; color: var(--ink-3); }
+.tab:hover { color: var(--ink); }
+.tab[aria-current="page"] { color: var(--ink); border-color: var(--line, var(--ink)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-indeterminate > span { animation: none; }
+  .bar-indeterminate > span { width: 100%; opacity: 0.35; }
+  .btn:hover, .btn:active { transform: none; }
+}
+
+/* Public site */
+.seg-pending { background: repeating-linear-gradient(-45deg, var(--ink-3) 0 2px, transparent 2px 5px); }
+
+/* Callouts: a rounded panel with a tinted outline, instead of a thick side bar */
+.callout { border: 2px solid var(--rule); border-radius: 14px; background: var(--panel); padding: 0.85rem 1rem; }
+.callout-warn { border-color: var(--warn-ink); background: var(--warn-bg); color: var(--warn-ink); }
+.callout-bad { border-color: var(--stop-ink); background: var(--stop-bg); color: var(--stop-ink); }
+.callout-warn .t-meta, .callout-bad .t-meta { color: inherit; }
+
+/* Fingers: 44px targets, and 16px form text so iOS doesn't zoom in on a field */
+@media (pointer: coarse), (width < 48rem) {
+  .btn-small, .input, .dir-link, .tab { min-height: 2.75rem; }
+  .btn-small { padding: 0 0.95rem; }
+  .input { font-size: 1rem; }
+  /* A small link or pill keeps its looks; the area that takes the tap grows around it. */
+  .hit { position: relative; }
+  .hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 2.75rem; height: 100%; min-height: 2.75rem; transform: translate(-50%, -50%); }
+}
+
+.mark-spark { fill: var(--gold); stroke: var(--ink); }
+:root[data-theme="dark"] .mark-spark { stroke: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mark-spark { stroke: none; } }
+
+/* Lecture notes: long technical reading in the same grotesque, set for reading */
+.prose-notes { overflow-wrap: anywhere; font-size: 1.06rem; line-height: 1.72; color: var(--ink); max-width: 72ch; font-variation-settings: "wdth" 96; }
+.prose-notes h2 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; margin: 2.2rem 0 0.7rem; letter-spacing: -0.01em; }
+.prose-notes h3 { font-size: 1.15rem; font-weight: 800; margin: 1.8rem 0 0.5rem; }
+.prose-notes h4 { font-size: 1rem; font-weight: 800; margin: 1.4rem 0 0.4rem; }
+.prose-notes p { margin: 0.75rem 0; }
+.prose-notes ul, .prose-notes ol { margin: 0.6rem 0; padding-left: 1.35rem; }
+.prose-notes ul { list-style: square; }
+.prose-notes ol { list-style: decimal; }
+.prose-notes li { margin: 0.32rem 0; padding-left: 0.15rem; }
+.prose-notes li::marker { color: var(--ink-3); }
+.prose-notes li > ul, .prose-notes li > ol { margin: 0.2rem 0; }
+.prose-notes strong { font-weight: 750; }
+.prose-notes code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.86em; background: var(--panel); padding: 0.05em 0.35em; border-radius: 10px; }
+.prose-notes pre { background: var(--panel); border-radius: 10px; padding: 0.8rem 1rem; overflow-x: auto; font-size: 0.86rem; }
+.prose-notes pre code { background: none; padding: 0; }
+.prose-notes blockquote { background: var(--panel); padding: 0.6rem 1rem; margin: 1rem 0; border-radius: 10px; }
+.prose-notes table { border-collapse: collapse; margin: 1rem 0; font-size: 0.92rem; overflow-wrap: normal; }
+.table-scroll { overflow-x: auto; }
+.prose-notes th, .prose-notes td { border-bottom: 1px solid var(--rule); padding: 0.45rem 0.7rem; text-align: left; vertical-align: top; }
+.prose-notes th { border-bottom: 2px solid var(--rule-strong); font-weight: 800; }
+.prose-notes hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+.prose-notes a { font-weight: 700; text-decoration: underline; }
+.prose-notes .katex { position: relative; font-size: 1.04em; overflow-wrap: normal; }
+.prose-notes .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.4rem 0; }
+.prose-compact { font-size: 0.98rem; line-height: 1.6; }
+.prose-compact > :first-child { margin-top: 0; }
+.prose-compact > :last-child { margin-bottom: 0; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  html, body { background: white; color: black; }
+}
+
+/* Flashcards: the reveal button goes once the answer shows. */
+details[open] > summary.reveal { display: none; }
+
+@media print {
+  .formula-sheet section { padding-block: 0.6rem; }
+  .formula-sheet .katex-display { margin: 0.2rem 0; }
+}
+
+@media print {
+  @page { margin: 16mm 14mm; }
+  main { padding: 0 !important; max-width: none !important; }
+  .prose-notes h2, .prose-notes h3 { break-after: avoid; }
+  .prose-notes .katex-display, .prose-notes table, .prose-notes pre { break-inside: avoid; }
+  a[href] { color: inherit; text-decoration: none; }
+}
+
+/* Writing builder: a presentation's print view, one 16:9 slide per landscape page. */
+.deck .slide { position: relative; aspect-ratio: 16 / 9; min-height: min-content; padding: 6% 7%; border: 1px solid var(--rule-strong); background: var(--ground); display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; }
+.deck .slide h1 { font-size: 6cqi; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; margin-top: auto; text-wrap: balance; }
+.deck .slide h2 { font-size: max(1.15rem, 4.2cqi); font-weight: 800; line-height: 1.1; margin-bottom: 3cqi; border-top: 1cqi solid var(--ink); padding-top: 2cqi; text-wrap: balance; }
+.deck .slide ul, .deck .slide ol { font-size: max(0.92rem, 2.6cqi); line-height: 1.4; padding-left: 1.2em; }
+.deck .slide ul { list-style: square; }
+.deck .slide li { margin: 0.6cqi 0; }
+.deck .slide p { font-size: max(0.92rem, 2.4cqi); margin-top: 1cqi; }
+.deck .slide-title p { margin-bottom: auto; color: var(--ink); opacity: 0.75; }
+.deck .slide-refs ol { font-size: max(0.8rem, 1.6cqi); list-style: none; padding-left: 0; }
+.deck .slide-note { font-size: max(0.8rem, 1.4cqi) !important; font-style: italic; margin-top: auto !important; }
+.deck .slide-n { position: absolute; right: 4%; bottom: 4%; font-size: max(0.8rem, 1.8cqi); font-weight: 700; }
+@page slides { size: A4 landscape; margin: 0; }
+@media print {
+  .deck { page: slides; gap: 0; }
+  .deck .slide { width: 297mm; height: 210mm; aspect-ratio: auto; border: 0; break-after: page; background: white; color: black; }
+  .deck .slide h2 { border-color: black; }
+}

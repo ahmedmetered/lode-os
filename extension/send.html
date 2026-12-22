@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Lode</title>
+  <link rel="icon" href="icon-32.png">
+  <link rel="stylesheet" href="send.css">
+</head>
+<body>
+  <main>
+    <header><h1 data-t="title"></h1></header>
+
+    <!-- Connect: Lode's address and the connection code from Settings -->
+    <form id="connect" hidden>
+      <p class="meta" data-t="connectIntro"></p>
+      <label><span data-t="site"></span><input id="site" type="url" required value="http://localhost:3400"></label>
+      <label><span data-t="code"></span><input id="code" required autocomplete="off" spellcheck="false" placeholder="lode_…"></label>
+      <button class="btn" data-t="connect"></button>
+    </form>
+
+    <!-- What this page has: a course's material, the agenda, recordings -->
+    <form id="send" hidden novalidate>
+      <label id="courseField"><span data-t="course"></span><select id="course"></select></label>
+      <div id="newCourse" class="stack" hidden>
+        <label><span data-t="newTitle"></span><input id="newTitle" maxlength="200"></label>
+        <label><span data-t="newCode"></span><input id="newCode" maxlength="16" autocomplete="off" spellcheck="false"></label>
+        <label><span data-t="newStart"></span><input id="newStart" type="date"><small class="meta" data-t="newStartHint"></small></label>
+      </div>
+      <section id="every" class="stack" hidden>
+        <button type="button" class="btn plain" id="checkAll"></button>
+      </section>
+      <section id="material" class="stack" hidden>
+        <fieldset><legend id="legend"></legend><ul id="parts"></ul></fieldset>
+        <p class="meta" id="others"></p>
+        <button type="button" class="btn" id="bring"></button>
+        <button type="button" class="link" id="archive" data-t="archive" hidden></button>
+      </section>
+      <section id="agenda" class="stack" hidden>
+        <fieldset><legend data-t="agenda"></legend><ul id="dates"></ul></fieldset>
+        <p class="meta" id="sittings" data-t="sittings"></p>
+        <p class="meta" id="missing"></p>
+        <button type="button" class="btn" id="add"></button>
+      </section>
+      <div id="players"></div>
+      <div id="found">
+        <fieldset><legend data-t="found"></legend><p class="meta" id="more"></p><label class="pick" id="allField" hidden><input type="checkbox" id="all"><span data-t="all"></span></label><ul id="list"></ul></fieldset>
+        <label><span data-t="spoken"></span><select id="lang"><option value="it" data-t="spokenIt"></option><option value="en" data-t="spokenEn"></option></select></label>
+        <button class="btn" id="go"></button>
+        <p class="meta" data-t="local"></p>
+        <p class="meta" data-t="keepOpen"></p>
+        <button type="button" class="link" id="clear" data-t="clear"></button>
+      </div>
+    </form>
+
+    <p id="status" role="status" aria-live="polite"></p>
+    <button type="button" class="link" id="again" data-t="again" hidden></button>
+    <button type="button" class="link" id="disconnect" data-t="disconnect" hidden></button>
+  </main>
+  <script src="find.js"></script>
+  <script src="course.js"></script>
+  <script src="text.js"></script>
+  <script src="send.js"></script>
+  <script src="page.js"></script>
+</body>
+</html>

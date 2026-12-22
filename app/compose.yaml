@@ -1,0 +1,31 @@
+# Lode's database: Postgres, and PostgREST, which the app talks to. Only this computer can reach it.
+# `npm run setup` writes the two secrets to .env, which Docker reads by itself.
+name: lode-os
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${LODE_DB_PASSWORD:?Run npm run setup first}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      # Over TCP: while the schema loads, Postgres answers on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+  api:
+    image: postgrest/postgrest:v16.7
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGRST_DB_URI: postgres://postgres:${LODE_DB_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      # No anonymous role: a request without the app's signature is refused.
+      PGRST_JWT_SECRET: ${LODE_DB_SECRET:?Run npm run setup first}
+    ports:
+      - "127.0.0.1:${LODE_DB_PORT:-3401}:3000"
+volumes:
+  db:

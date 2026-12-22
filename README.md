@@ -2,7 +2,12 @@
 
 Turn a lecture recording and its slides into checked study notes. Each new lecture also updates one study guide for the whole course. Study tools then work on top of those notes: practice questions, an oral exam, flashcards, a formula sheet, deadlines, a study plan, and research and writing help.
 
-It runs on your computer from the command line, and it never calls an AI model itself. The AI work (writing the notes, practice questions, oral exams, research, writing feedback) is done by the coding agent you already use: Claude Code, Codex, Cursor, Gemini CLI or another. lode-os prepares each job as a task file, your agent does it, and lode-os checks the result.
+There are two ways to use it, both on your own computer:
+
+- **The command line**, described below: files in folders, and your coding agent does the work.
+- **[The app](app/README.md)**, in your browser: courses, notes, flashcards, practice, exams, a study plan, research and writing in one place. It needs Docker. Your AI app connects to it and saves its work there. A [browser extension](extension/README.md) brings recordings and slides from your university's pages.
+
+Neither ever calls an AI model itself. The AI work (writing the notes, practice questions, oral exams, research, writing feedback) is done by the coding agent you already use: Claude Code, Codex, Cursor, Gemini CLI or another. lode-os prepares each job as a task file, your agent does it, and lode-os checks the result.
 
 So there is no AI bill from lode-os: the AI work runs on your own agent subscription. The only optional paid service is AssemblyAI for transcription, and you can transcribe on your own computer for free instead.
 
@@ -189,6 +194,8 @@ npm run typecheck
 ```
 
 The tests never call an API. If Python is installed, one test also checks that the TypeScript merge gives byte-for-byte the same output as `reference/merge_lectures.py`.
+
+The app has its own tests: see [its README](app/README.md#working-on-the-code).
 
 ## Credits
 

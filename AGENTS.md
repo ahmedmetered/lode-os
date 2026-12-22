@@ -2,7 +2,7 @@
 
 These instructions are for any coding agent working in this repo: Claude Code, Codex, Cursor, Gemini CLI or another. `CLAUDE.md` and `GEMINI.md` only point here.
 
-lode-os is a command-line tool, so there is no server to start. Run commands with `npm run lode -- <command>`; `npm run lode` alone lists them.
+This repo holds a command-line tool (`src/`) and an app for the browser (`app/`, with its own [README](app/README.md)). Everything up to "Working on the code" is about the command-line tool, which has no server to start. Run commands with `npm run lode -- <command>`; `npm run lode` alone lists them.
 
 lode-os never calls an AI model: **you are the AI.** Its commands prepare the work and check the results; you do the thinking.
 
@@ -39,8 +39,9 @@ The commands that need no AI (`cards`, `formulas`, `deadlines`, `plan`) just run
   - `src/pipeline/` turns a recording into checked notes and the course guide.
   - `src/study/` holds the study, research and writing tools.
   - `rules/CONTEXT_RULES.md` is the note format.
+  - `app/` is the browser app (Next.js, Postgres in Docker) and `extension/` its browser extension. The app imports `src/pipeline/`, so run `npm run typecheck` and `npm test` in `app/` too after changing it.
   - `reference/merge_lectures.py` is the original merge script that `src/pipeline/merge.ts` must match byte for byte.
-- **Running it:** Node 24 runs the TypeScript directly, so there is no build step. Code must use only erasable TypeScript syntax: no enums, no parameter properties.
+- **Running it:** Node 24 runs the TypeScript directly, so the command-line tool has no build step. Code must use only erasable TypeScript syntax: no enums, no parameter properties.
 - **Before you finish:** run `npm run typecheck` and `npm test`.
 - **No AI calls in the code.** lode-os must never call a model or need an AI API key: AI work goes into task files (`src/study/tasks.ts`) or the notes request (`src/pipeline/notes.ts`).
 - **Keep the note format stable.** Don't change `CONTEXT_RULES.md`, the six section headings, the header line or the completion line without updating the check, the merge and the tests together: existing course folders depend on them.

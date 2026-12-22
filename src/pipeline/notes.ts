@@ -60,3 +60,12 @@ export function cleanOutput(text: string): { markdown: string; trimmed: boolean 
   }
   return { markdown: t + "\n", trimmed };
 }
+
+/** The extra rules when the notes come from the slides alone. */
+export const NO_RECORDING = [
+  "There is no recording and no transcript of this lecture: write the notes from the slides alone.",
+  "- Explain what the slides show: definitions, equations, derivations, figures, worked examples, in slide order with slide numbers. Fill in the steps a student needs to follow them, and mark every explanation that isn't on the slides with \"(not on the slides)\".",
+  "- Never write what the professor said, stressed or announced: nobody recorded it. No \"Spoken-Only Insights\".",
+  "- Section 3 starts with: Written from the slides only; there was no recording.",
+  "- Sections 4 and 5 hold only what the slides themselves say about logistics, the exam or projects; otherwise write `None discussed.`",
+].join("\n");
