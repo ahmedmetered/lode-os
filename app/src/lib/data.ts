@@ -34,8 +34,10 @@ export const profile = cache(async (): Promise<Profile | undefined> => {
 });
 
 export const courses = cache(async () => rows<Course>(await database().from("courses").select("*").order("code")));
+/** The number in a page's address, or 0 (which no row has) when it isn't one. */
+const real = (id: number) => (Number.isSafeInteger(id) ? id : 0);
 export const course = async (id: number) =>
-  row<Course>(await database().from("courses").select("*").eq("id", id).maybeSingle());
+  row<Course>(await database().from("courses").select("*").eq("id", real(id)).maybeSingle());
 
 export const lectures = async (courseId: number) =>
   rows<LectureRow>(await database().from("lectures").select(LECTURE_LIST).eq("course_id", courseId).order("week").order("ord"));
@@ -48,7 +50,7 @@ export const lecturesWithNotes = async (courseId: number) =>
 export const allLectures = cache(async () =>
   rows<LectureRow>(await database().from("lectures").select(LECTURE_LIST).order("week").order("ord")));
 export const lecture = async (id: number) =>
-  row<Lecture>(await database().from("lectures").select("*").eq("id", id).maybeSingle());
+  row<Lecture>(await database().from("lectures").select("*").eq("id", real(id)).maybeSingle());
 
 type WithCourse = LectureRow & { code: string; color: string };
 const withCourse = (r: (LectureRow & { courses: { code: string; color: string } | null })[]): WithCourse[] =>
