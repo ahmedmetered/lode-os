@@ -232,7 +232,7 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 750; bord
 .prose-notes .katex { position: relative; font-size: 1.04em; overflow-wrap: normal; }
 .prose-notes .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.4rem 0; }
 /* A formula in a line of text can be wider than a phone: then the notes scroll sideways, not the page. */
-@media screen and (max-width: 40rem) { .prose-notes { overflow-x: auto; overflow-y: hidden; } }
+@media screen and (max-width: 40rem) and (pointer: coarse) { .prose-notes { overflow-x: auto; overflow-y: hidden; } }
 .prose-compact { font-size: 0.98rem; line-height: 1.6; }
 .prose-compact > :first-child { margin-top: 0; }
 .prose-compact > :last-child { margin-bottom: 0; }
