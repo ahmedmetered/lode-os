@@ -5,7 +5,7 @@ Turn a lecture recording and its slides into checked study notes. Each new lectu
 There are two ways to use it, both on your own computer:
 
 - **The command line**, described below: files in folders, and your coding agent does the work.
-- **[The app](app/README.md)**, in your browser: courses, notes, flashcards, practice, exams, a study plan, research and writing in one place. It needs Docker. Your AI app connects to it and saves its work there. A [browser extension](extension/README.md) brings recordings and slides from your university's pages.
+- **[The app](app/README.md)**, in your browser: courses, notes, flashcards, practice, exams, a study plan, research and writing in one place. It needs Docker. Your AI app connects to it and saves its work there. It can also run the app when you ask it to: courses, calendar, study plan, flashcard reviews and settings. A [browser extension](extension/README.md) brings recordings and slides from your university's pages.
 
 Neither ever calls an AI model itself. The AI work (writing the notes, practice questions, oral exams, research, writing feedback) is done by the coding agent you already use: Claude Code, Codex, Cursor, Gemini CLI or another. lode-os prepares each job as a task file, your agent does it, and lode-os checks the result.
 
