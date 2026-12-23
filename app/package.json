@@ -11,7 +11,7 @@
     "predev": "npm run public",
     "prebuild": "npm run public",
     "build": "next build",
-    "test": "node --no-warnings --test tests/",
+    "test": "node --no-warnings --test \"tests/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check:connector": "node --no-warnings scripts/check-connector.ts",
     "import:course": "node --no-warnings scripts/import-course.ts"
