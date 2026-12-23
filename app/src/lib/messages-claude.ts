@@ -4,7 +4,7 @@
 export const enClaude = {
   ownClaude: {
     title: "Your AI",
-    intro: "Lode has no AI of its own: the AI app you already use does the writing. Connect it once, and it reads your lectures and saves notes, questions, flashcards, exam packs, oral exams, glossaries, marks, research and reports here.",
+    intro: "Lode has no AI of its own: the AI app you already use does the writing. Connect it once, and it reads your lectures and saves notes, questions, flashcards, exam packs, oral exams, glossaries, marks, research and reports here. You can also ask it to change your calendar, study plan, notes, flashcards, libretto and settings.",
     limits: "It uses your account with that app and its limits. Your course material then goes to that app under your account's terms and privacy settings.",
     steps: ["In your AI app, add an MCP server. If it asks for a type, choose HTTP.", "Name it lode and paste this address.", "Connect it and press Allow on the Lode page that opens."],
     whereTitle: "Where to find it",
@@ -82,7 +82,7 @@ export const enClaude = {
 export const itClaude: typeof enClaude = {
   ownClaude: {
     title: "La tua IA",
-    intro: "Lode non ha un'IA propria: a scrivere è l'app di IA che usi già. Collegala una volta: legge le tue lezioni e salva qui appunti, domande, flashcard, kit esame, esami orali, glossari, voti, ricerche e relazioni.",
+    intro: "Lode non ha un'IA propria: a scrivere è l'app di IA che usi già. Collegala una volta: legge le tue lezioni e salva qui appunti, domande, flashcard, kit esame, esami orali, glossari, voti, ricerche e relazioni. Puoi anche chiederle di modificare calendario, programma di studio, appunti, flashcard, libretto e impostazioni.",
     limits: "Usa il tuo account di quell'app e i suoi limiti. Il materiale del corso arriva a quell'app secondo i termini e le impostazioni sulla privacy del tuo account.",
     steps: ["Nella tua app di IA aggiungi un server MCP. Se chiede il tipo, scegli HTTP.", "Chiamalo lode e incolla questo indirizzo.", "Collegalo e premi Consenti nella pagina di Lode che si apre."],
     whereTitle: "Dove si trova",
