@@ -31,6 +31,12 @@ export async function checkManage({ db, user, course, lecture, paper, document, 
   await good("update_course", { course_id: c2.id, professor: "Rossi" });
   const c3 = must(await db.from("courses").select("*").eq("id", c2.id).single());
   ok("a change leaves the rest as it was", c3.professor === "Rossi" && c3.title === "Second course" && Number(c3.cfu) === 6 && (await a("update_course", { course_id: c2.id })).bad);
+  const l3 = must(await db.from("lectures").insert({ user_id: user, course_id: c2.id, week: 1, ord: 1, date: "2026-09-15", state: "ready", notes_md: "# === week#1,1 15/09/2026 ===\n" }).select("id").single()).id;
+  must(await db.from("flashcards").insert({ user_id: user, course_id: c2.id, lecture_id: l3, front: "f", back: "b", ref: "ABC-1 W1 L1" }).select("id").single());
+  const placed = async () => { const l = must(await db.from("lectures").select("week, ord, notes_md").eq("id", l3).single()), f = must(await db.from("flashcards").select("ref").eq("lecture_id", l3).single()); return `${l.week},${l.ord} ${/week#\d+,\d+/.exec(l.notes_md!)?.[0]} ${f.ref}`; };
+  await good("update_course", { course_id: c2.id, start_date: "2026-08-31" });
+  ok("an earlier start renumbers the lectures, in their notes and flashcards too", (await placed()) === "3,1 week#3,1 ABC-1 W3 L1");
+  ok("a course can't start after its first lecture", (await a("update_course", { course_id: c2.id, start_date: "2026-09-16" })).bad && (await placed()).startsWith("3,1"));
   const notesNow = async () => must(await db.from("lectures").select("notes_md, notes_original, rewrite").eq("id", lecture).single()), was = (await notesNow()).notes_md!;
   await db.from("lectures").update({ rewrite: false }).eq("id", lecture);
   await good("edit_notes", { lecture_id: lecture, section: 5, text: "- Corrected exam tip." });
@@ -51,12 +57,14 @@ export async function checkManage({ db, user, course, lecture, paper, document, 
   const e2 = must(await db.from("exams").select("*").eq("id", exam.exam_id).single());
   ok("changing it leaves its date and course", e2.room === "B2" && e2.enrolled === true && e2.date === examDay && e2.course_id === course && e2.kind === "written");
   ok("an exam without a date is refused", (await a("save_exam", { title: "x" })).bad);
+  ok("a blank title is refused, not ignored", (await a("save_exam", { exam_id: exam.exam_id, title: "  " })).bad);
   const lesson = { course_id: course, weekday: 2, start: "09:15", end: "11:00", room: "T1" };
   await good("add_lessons", { lessons: [lesson, lesson] }); const again = await good("add_lessons", { lessons: [lesson] });
   const slots = must(await db.from("slots").select("*").eq("course_id", course));
   ok("a weekly lesson is added once", slots.length === 1 && slots[0].user_id === user && again.text.includes("Added 0") && (await a("add_lessons", { lessons: [{ ...lesson, end: "08:00" }] })).bad);
   const dl = data(await good("save_deadline", { course_id: course, title: "Hand in the project", date: examDay }));
   await good("save_deadline", { deadline_id: dl.deadline_id, time: "23:59" });
+  ok("the same deadline sent twice stays one, and a blank title is refused", data(await good("save_deadline", { course_id: course, title: "hand in the project", date: examDay })).deadline_id === dl.deadline_id && (await a("save_deadline", { deadline_id: dl.deadline_id, title: " " })).bad);
   const cal = data(await good("get_calendar", { days: 30 }));
   ok("the calendar shows it all", cal.exams.length === 1 && cal.timetable[0].lesson_id === slots[0].id && cal.deadlines.some((d: { title: string; time: string }) => d.title === "Hand in the project" && d.time === "23:59") && cal.tasks.length > 0);
   await good("save_deadline", { deadline_id: dl.deadline_id, answer: "dismiss" });

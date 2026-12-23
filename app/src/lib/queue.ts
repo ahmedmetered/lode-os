@@ -45,8 +45,12 @@ export async function queueFor(userId: string, input: QueueInput, t: Messages): 
   if (input.date < c.start_date) return { error: t.upload.errBeforeStart(longDate(c.start_date, t.intl)) };
 
   const week = teachingWeek(input.date, c.start_date);
-  const { data: existing } = await db.from("lectures").select("id, user_id, week, ord, date, slides, transcript").eq("course_id", c.id).eq("week", week);
-  const sameDay = (existing ?? []).filter((l) => l.date === input.date);
+  const { data: existing, error: unread } = await db.from("lectures").select("id, user_id, week, ord, date, slides, transcript").eq("course_id", c.id).or(`week.eq.${week},date.eq.${input.date}`);
+  if (unread) {
+    console.error("lecture not added", unread.message);
+    return { error: t.upload.errFailed(500) };
+  }
+  const sameDay = existing.filter((l) => l.date === input.date);
   // The same lecture sent twice (a lost connection, a second press) is one lecture.
   const again = text && sameDay.find((l) => l.transcript === text);
   if (again) return { id: again.id };
@@ -56,7 +60,7 @@ export async function queueFor(userId: string, input: QueueInput, t: Messages): 
 
   if (input.check) return { id: 0 };
 
-  const ord = same ? same.ord : Math.max(0, ...(existing ?? []).map((l) => l.ord)) + 1;
+  const ord = same?.week === week ? same.ord : Math.max(0, ...existing.filter((l) => l.week === week).map((l) => l.ord)) + 1;
   // Replacing a lecture deletes it, files included (the new one's own files are kept).
   if (same) await removeLecture(db, same, c.code, new Set(input.slides));
   const { data, error } = await db.from("lectures").insert({

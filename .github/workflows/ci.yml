@@ -39,4 +39,10 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      # The database from db/schema.sql and db/updates, the build, then every connector tool on the empty app.
+      - run: npm run setup
+      - name: Check the connector
+        run: |
+          npm start &
+          timeout 60 sh -c 'until curl -sf -o /dev/null http://localhost:3400/; do sleep 1; done'
+          npm run check:connector

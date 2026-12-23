@@ -1,4 +1,4 @@
-// Made from db/schema.sql with: npx supabase gen types typescript --db-url <address> --schema public
+// Made from the database (db/schema.sql and db/updates) with: npx supabase gen types typescript --db-url <address> --schema public
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -1531,6 +1531,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      move_course_start: {
+        Args: { p_course: number; p_start: string; p_user: string };
+        Returns: number;
+      };
       rotate_claude_token: {
         Args: {
           p_access: string;

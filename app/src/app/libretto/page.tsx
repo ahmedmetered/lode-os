@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import SubmitButton from "@/components/SubmitButton";
 import { courses, profile } from "@/lib/data";
 import { database } from "@/lib/db";
@@ -45,7 +46,7 @@ export default async function Libretto() {
       </dl>
       <div className="-mt-10 mb-12 flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="t-meta">{t.libretto.lodeValue}</p>
-        <form action={saveSettings} className="flex items-center gap-2">
+        <form action={saveSettings} className="flex flex-wrap items-center gap-2">
           <label className="t-meta" htmlFor="scale">{t.libretto.scale}</label>
           <select id="scale" className="input num !w-auto py-0" name="graduation_scale" defaultValue={scale}>
             <option value={110}>110</option><option value={100}>100</option>
@@ -68,7 +69,7 @@ export default async function Libretto() {
             <tbody>
               {list.map((r) => (
                 <tr key={r.id} className="border-t border-[var(--rule)]">
-                  <td className="py-3 pr-3">
+                  <td className="py-3 pr-3 [overflow-wrap:anywhere]">
                     <span className="font-bold">{r.name}</span>
                     {r.passed_on && <span className="t-meta block">{cap(shortDate(r.passed_on, t.intl))}</span>}
                   </td>
@@ -88,7 +89,7 @@ export default async function Libretto() {
 
         <section aria-labelledby="add">
           <SectionHead id="add">{t.libretto.add}</SectionHead>
-          <form action={addLibretto} className="flex flex-col gap-4">
+          <ActionForm action={addLibretto} clear className="flex flex-col gap-4">
             <label className="field">{t.libretto.name}<input className="input" name="name" required maxLength={120} /></label>
             <div className="grid grid-cols-2 gap-4">
               <label className="field">{t.libretto.cfu}<input className="input num" name="cfu" type="number" min={0.5} max={60} step={0.5} required /></label>
@@ -106,7 +107,7 @@ export default async function Libretto() {
               </label>
             )}
             <SubmitButton className="btn btn-primary self-start">{t.libretto.add}</SubmitButton>
-          </form>
+          </ActionForm>
         </section>
       </div>
     </>

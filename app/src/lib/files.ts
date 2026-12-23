@@ -1,8 +1,7 @@
 // The file store for slides, course files and past exam papers, on this computer's disk (LODE_DATA,
 // default app/data). Recordings are never uploaded.
 
-import { createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -31,6 +30,8 @@ export function validKey(key: string): boolean {
   return parts.length === 3 && UUID.test(owner) && UUID.test(dir) && !!name && name === safeName(name);
 }
 
+export type Opened = { body: Readable; size: number };
+
 /** A stored file as the clean-up job sees it. */
 export type Stored = { key: string; modified: number; size: number };
 
@@ -58,8 +59,8 @@ const disk = {
   async exists(key: string) {
     return existsSync(diskPath(key));
   },
-  async read(key: string) {
-    return existsSync(diskPath(key)) ? readFile(diskPath(key)) : null;
+  async open(key: string): Promise<Opened | null> {
+    return existsSync(diskPath(key)) ? { body: createReadStream(diskPath(key)), size: statSync(diskPath(key)).size } : null;
   },
   async local(key: string) {
     return existsSync(diskPath(key)) ? { path: diskPath(key), done: async () => {} } : null;
@@ -108,8 +109,9 @@ export async function saveStream(userId: string, name: string, body: ReadableStr
   return key;
 }
 
-export async function readStored(key: string): Promise<Buffer | null> {
-  return validKey(key) ? disk.read(key) : null;
+/** A stored file as a stream, so a large one is never whole in memory. */
+export async function openStored(key: string): Promise<Opened | null> {
+  return validKey(key) ? disk.open(key) : null;
 }
 
 /** A local path for a stored file; call `done` when finished with it. */

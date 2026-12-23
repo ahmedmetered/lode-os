@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ActionForm from "@/components/ActionForm";
 import SubmitButton from "@/components/SubmitButton";
 import { courseMap, courses, exams } from "@/lib/data";
 import { addExam, deleteExam, setEnrolled } from "@/lib/actions";
@@ -73,7 +74,7 @@ export default async function Exams() {
           )}
         </section>
 
-        <form action={addExam} className="panel flex flex-col gap-4 p-5 lg:sticky lg:top-8 lg:self-start" aria-labelledby="add-exam">
+        <ActionForm action={addExam} clear className="panel flex flex-col gap-4 p-5 lg:sticky lg:top-8 lg:self-start" aria-labelledby="add-exam">
           <h2 id="add-exam" className="t-title">{t.exams.add}</h2>
           <label className="field">{t.exams.course}
             <select className="input" name="course_id" defaultValue={(await courses())[0]?.id ?? ""}>
@@ -101,7 +102,7 @@ export default async function Exams() {
           </fieldset>
           <label className="field">{t.exams.notes}<textarea className="input" name="notes" rows={2} placeholder={t.exams.notesPh} /></label>
           <SubmitButton className="btn btn-primary">{t.exams.submit}</SubmitButton>
-        </form>
+        </ActionForm>
       </div>
     </>
   );

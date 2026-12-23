@@ -13,6 +13,7 @@ import type { Json } from "./database.types.ts";
 import { addDays, todayISO } from "./dates.ts";
 import { weightedAverage } from "./grading.ts";
 import { LINE_COLORS } from "./lines.ts";
+import { firstLectureDay, moveCourseStart } from "./course-start.ts";
 import { lectureTitle, parseNotes, replaceSection, sectionProblem } from "./notes.ts";
 import { rebuildPlan } from "./plan.ts";
 import { newId, sectionStatus, type Section } from "./writing.ts";
@@ -79,7 +80,7 @@ export function manageTools(s: McpServer, x: Shared) {
 
   s.registerTool("update_course", {
     title: "Change a course", annotations: change,
-    description: "Changes a course's details. Fields you leave out stay as they are. The code can't be changed.",
+    description: "Changes a course's details. Fields you leave out stay as they are. The code can't be changed. A new start_date renumbers the weeks of its lectures.",
     inputSchema: { course_id: id, title: COURSE.title.optional(), professor: COURSE.professor.optional(), notes_language: COURSE.notes_language.optional(), spoken_language: COURSE.spoken_language.optional(), start_date: COURSE.start_date.optional(), end_date: COURSE.end_date.optional(), cfu: COURSE.cfu.optional() },
   }, async ({ course_id, notes_language, title, professor, ...rest }) => {
     if (!notEmpty({ notes_language, title, professor, ...rest })) return nothing();
@@ -88,7 +89,10 @@ export function manageTools(s: McpServer, x: Shared) {
     const next = { title: title === undefined ? c.title : line(title), professor: professor === undefined ? c.professor : line(professor), language: notes_language ?? c.language, spoken_language: rest.spoken_language === undefined ? c.spoken_language : rest.spoken_language, start_date: rest.start_date ?? c.start_date, end_date: rest.end_date === undefined ? c.end_date : rest.end_date, cfu: rest.cfu === undefined ? c.cfu : rest.cfu };
     if (!next.title) return wrong("The title can't be empty.");
     if (next.end_date && next.end_date < next.start_date) return wrong("The course would end before it starts.");
+    const moved = next.start_date !== c.start_date;
+    if (moved && !(await moveCourseStart(db, userId, c, next.start_date))) return wrong(`The course has a lecture on ${await firstLectureDay(db, c.id)}: it can't start after that.`);
     fail((await db.from("courses").update(next).eq("id", c.id).eq("user_id", userId)).error);
+    if (moved) await rebuildPlan(db, userId);
     return list("course", { course_id: c.id, code: c.code, ...next });
   });
 
@@ -211,6 +215,7 @@ export function manageTools(s: McpServer, x: Shared) {
     if (!old && !a.date) return wrong("Give the exam's date.");
     if (!old && (await full("exams", 300))) return tooMany();
     if (old && !notEmpty({ course_id, enrolled, ...a })) return nothing();
+    if (old && a.title !== undefined && !line(a.title)) return wrong("The title can't be empty.");
     const opens = a.registration_opens === undefined ? old?.registration_opens : a.registration_opens, closes = a.registration_closes === undefined ? old?.registration_closes : a.registration_closes;
     if (opens && closes && closes < opens) return wrong("Registration would close before it opens.");
     const given = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) as typeof a;
@@ -248,13 +253,20 @@ export function manageTools(s: McpServer, x: Shared) {
     if (!deadline_id) {
       if (!title || !line(title) || !date) return wrong("A new deadline needs a title and a date.");
       if (course_id && !(await x.courseOf(course_id))) return x.noCourse();
+      // The same one sent twice stays one.
+      const same = db.from("deadlines").select("id, title").eq("user_id", userId).eq("date", date).neq("status", "dismissed");
+      const { data: there, error: e1 } = await (course_id ? same.eq("course_id", course_id) : same.is("course_id", null));
+      fail(e1);
+      const twin = there?.find((d) => d.title.toLowerCase() === line(title).toLowerCase());
+      if (twin) return json({ deadline_id: twin.id, saved: true, note: "It was already there. To change it, give its deadline_id." });
       if (await full("deadlines", 1000)) return tooMany();
       const { data, error } = await db.from("deadlines").insert({ user_id: userId, course_id: course_id ?? null, title: line(title), date, time: at ?? "", status: "accepted" }).select("id").single();
       fail(error);
       return json({ deadline_id: data!.id, saved: true });
     }
     if (!notEmpty({ title, date, at, answer })) return nothing();
-    const { data, error } = await db.from("deadlines").update({ ...(title && line(title) ? { title: line(title) } : {}), ...(date ? { date } : {}), ...(at === undefined ? {} : { time: at }), ...(answer ? { status: answer === "confirm" ? "accepted" : "dismissed" } : {}) }).eq("id", deadline_id).eq("user_id", userId).select("id, title, date, status");
+    if (title !== undefined && !line(title)) return wrong("The title can't be empty.");
+    const { data, error } = await db.from("deadlines").update({ ...(title ? { title: line(title) } : {}), ...(date ? { date } : {}), ...(at === undefined ? {} : { time: at }), ...(answer ? { status: answer === "confirm" ? "accepted" : "dismissed" } : {}) }).eq("id", deadline_id).eq("user_id", userId).select("id, title, date, status");
     if (error?.code === "23505") return wrong("There is already a deadline with that title on that day.");
     fail(error);
     return data?.length ? list("deadline", data[0]) : wrong("There is no deadline with that id. Call get_calendar.");

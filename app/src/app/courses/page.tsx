@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import SubmitButton from "@/components/SubmitButton";
 import Link from "next/link";
 import { courses, allLectures } from "@/lib/data";
@@ -23,9 +24,9 @@ export default async function Courses() {
             const ready = allL.filter((l) => l.course_id === c.id && l.state === "ready").length;
             return (
               <li key={c.id} className="border-b border-[var(--rule)]">
-                <Link href={`/courses/${c.id}`} className="group flex items-center gap-4 py-4">
+                <Link href={`/courses/${c.id}`} className="group flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
                   <LineBadge code={c.code} color={c.color} large />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-[1_1_10rem]">
                     <span className="block text-[1.15rem] font-bold group-hover:underline">{c.title}</span>
                     <span className="t-meta num">{t.courses.notesCount(ready)}{c.professor && ` · ${c.professor}`}</span>
                   </span>
@@ -39,9 +40,9 @@ export default async function Courses() {
       <section className="max-w-2xl" aria-labelledby="new-course">
         <SectionHead id="new-course">{t.courses.add}</SectionHead>
         <p className="muted mb-5">{t.courses.addHint}</p>
-        <form action={createCourse} className="grid gap-4 sm:grid-cols-[9rem_1fr]">
-          <label className="field">{t.courses.code}<input className="input" name="code" required maxLength={12} placeholder="SIG" autoCapitalize="characters" /></label>
-          <label className="field">{t.courses.titleField}<input className="input" name="title" required placeholder={t.courses.titlePh} /></label>
+        <ActionForm action={createCourse} className="grid gap-4 sm:grid-cols-[9rem_1fr]">
+          <label className="field">{t.courses.code}<input className="input" name="code" required maxLength={16} placeholder="SIG" autoCapitalize="characters" /></label>
+          <label className="field">{t.courses.titleField}<input className="input" name="title" required maxLength={200} placeholder={t.courses.titlePh} /></label>
           <label className="field sm:col-span-2">{t.courses.professor}<input className="input" name="professor" placeholder={t.courses.optional} /></label>
           <label className="field">{t.courses.firstLecture}<input className="input" type="date" name="start_date" required defaultValue={todayISO()} /></label>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -60,7 +61,7 @@ export default async function Courses() {
             </label>
           </div>
           <div className="sm:col-span-2"><SubmitButton className="btn btn-primary">{t.courses.submit}</SubmitButton></div>
-        </form>
+        </ActionForm>
       </section>
     </>
   );

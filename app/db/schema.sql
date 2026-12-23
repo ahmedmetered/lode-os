@@ -1,4 +1,5 @@
 -- Lode's database. Postgres runs this file once, when its volume is new (compose.yaml).
+-- Don't change it: later changes are the numbered files in updates/, applied by scripts/run.ts.
 -- There is one student, with the id below (STUDENT in src/lib/db.ts), so every row carries it.
 
 CREATE TABLE announcements (

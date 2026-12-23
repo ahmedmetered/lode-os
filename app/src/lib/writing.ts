@@ -2,6 +2,8 @@
 // Lode drafts, the student edits: each section keeps the last AI draft (ai_body) next to the
 // student's text (body), so an untouched AI draft can always be told from the student's writing.
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { mathFromMarkdown } from "mdast-util-math";
+import { math } from "micromark-extension-math";
 import type { Source } from "./openalex.ts";
 
 export type DocKind = "report" | "presentation";
@@ -76,7 +78,8 @@ export function citation(s: Source): string {
 
 // ------------------------------------------------------------ Markdown → simple blocks, for exports
 
-export interface Run { text: string; b?: boolean; i?: boolean; code?: boolean }
+/** With `math`, the text is a formula in LaTeX; "block" stands on its own line. */
+export interface Run { text: string; b?: boolean; i?: boolean; code?: boolean; math?: "inline" | "block" }
 export type Block =
   | { type: "p"; runs: Run[] }
   | { type: "h"; depth: number; runs: Run[] }
@@ -84,10 +87,20 @@ export type Block =
 
 interface Node { type: string; value?: string; depth?: number; ordered?: boolean; children?: Node[] }
 
+/** "$5 and $10" are prices: a formula doesn't start or end with a space. */
+const formula = (tex: string, style: Omit<Run, "text"> = {}): Run[] =>
+  (tex.trim() && tex === tex.trim() ? [{ text: tex, ...style, math: "inline" }] : [{ text: `$${tex}$`, ...style }]);
+
+/** A title or a note: plain text that may hold formulas between dollars. */
+export function lineRuns(s: string): Run[] {
+  return s.split(/\$([^$\n]+)\$/).flatMap((part, i) => (i % 2 ? formula(part) : part ? [{ text: part }] : []));
+}
+
 function runsOf(nodes: Node[] = [], style: Omit<Run, "text"> = {}): Run[] {
   const out: Run[] = [];
   for (const n of nodes) {
     if (n.type === "text") out.push({ text: n.value ?? "", ...style });
+    else if (n.type === "inlineMath") out.push(...formula(n.value ?? "", style));
     else if (n.type === "inlineCode") out.push({ text: n.value ?? "", ...style, code: true });
     else if (n.type === "strong") out.push(...runsOf(n.children, { ...style, b: true }));
     else if (n.type === "emphasis") out.push(...runsOf(n.children, { ...style, i: true }));
@@ -113,10 +126,9 @@ export function blocks(md: string): Block[] {
         }
       } else if (n.type === "blockquote") walk(n.children ?? [], depth, ordered);
       else if (n.type === "code") out.push({ type: "p", runs: [{ text: n.value ?? "", code: true }] });
+      else if (n.type === "math" && n.value?.trim()) out.push({ type: "p", runs: [{ text: n.value.trim(), math: "block" }] });
     }
   };
-  walk((fromMarkdown(md).children as Node[]) ?? [], 0, false);
+  walk((fromMarkdown(md, { extensions: [math()], mdastExtensions: [mathFromMarkdown()] }).children as Node[]) ?? [], 0, false);
   return out;
 }
-
-export const plain = (runs: Run[]) => runs.map((r) => r.text).join("");

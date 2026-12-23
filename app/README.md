@@ -20,7 +20,7 @@ npm start        # opens on http://localhost:3400; Ctrl+C stops it
 
 Next time, `npm start` is enough. The database container keeps running in Docker and starts again with it; `docker compose stop` stops it.
 
-After an update (`git pull`), run `npm install` and `npm run setup` again. Your `.env`, database and files stay. If an update changes `db/schema.sql`, the change has to be applied to your database by hand: Postgres reads that file only the first time.
+After an update (`git pull`), run `npm install` and `npm run setup` again. Your `.env`, database and files stay, and changes to the database are applied by themselves. Notes already in Lode aren't touched.
 
 ## Connect your AI
 
@@ -65,6 +65,8 @@ Notes you already made with the command-line tool can be brought in:
 npm run import:course -- --code SIG --title "Signals and Systems" --dir ../courses/SIG/lectures --transcripts ../courses/SIG
 ```
 
+Lectures that already have notes in Lode keep them. Add `--replace` to put the imported ones in their place.
+
 ## Your data
 
 - The database is in the Docker volume `lode-os_db`. `docker compose down` keeps it; **`docker compose down -v` deletes it**.
@@ -101,6 +103,6 @@ npm run check:connector   # every connector tool against the running app; needs 
 - `src/lib/claude-tools.ts`, `claude-study-tools.ts` and `claude-manage-tools.ts`: the connector's tools; the last one changes and deletes. `claude-auth.ts`: how an AI app is let in.
 - `src/transcribe`: speech to text in the browser. `npm run public` builds it for the app and the extension.
 - `scripts/worker.ts` reads the text of new PDFs and deletes unused uploads. `npm start` runs it next to the app.
-- `db/schema.sql` is the database. After changing it, make `src/lib/database.types.ts` again; its first line says how.
+- `db/schema.sql` is the database as it was first made, and Postgres reads it only once. To change the database, add the next numbered file to `db/updates`: `npm run setup` and `npm start` apply the ones a database hasn't had, each in one transaction. Then make `src/lib/database.types.ts` again; its first line says how.
 - `../src/pipeline`: the notes format, its check and the merge, shared with the command-line tool.
 - Every text exists in English and Italian (`src/lib/messages*.ts`); a test compares them.

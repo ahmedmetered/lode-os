@@ -1,9 +1,11 @@
 // An AI app registers itself before the first sign-in (RFC 7591). Nothing is stored: the approval
 // page checks and shows where the access goes, whatever is said here.
 import { SCOPE, newClient, oauthJson, redirectTarget } from "@/lib/claude-auth";
+import { readJson } from "@/lib/read-json";
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { redirect_uris?: unknown; client_name?: unknown } | null;
+  const sent = await readJson(req, 100_000);
+  const body = (sent === "too_big" ? null : sent) as { redirect_uris?: unknown; client_name?: unknown } | null;
   const asked = Array.isArray(body?.redirect_uris) ? body.redirect_uris.slice(0, 10) : [], uris = asked.filter((u) => redirectTarget(u)); // some apps send several
   if (!uris.length) return oauthJson({ error: "invalid_redirect_uri", error_description: "redirect_uris needs an https address, or one on this computer." }, 400);
   return oauthJson({

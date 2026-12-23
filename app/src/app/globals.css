@@ -167,7 +167,7 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 750; bord
 
 /* Course line-colour picker: native radios, square plates in the line colour. */
 .swatch { display: flex; flex-direction: column; gap: 0.4rem; cursor: pointer; font-size: 0.8rem; font-weight: 700; line-height: 1.2; color: var(--ink-2); }
-.swatch-plate { display: grid; place-items: center; height: 2.6rem; border-radius: 12px; font-weight: 800; font-size: 0.92rem; font-variation-settings: "wdth" 85; outline: 3px solid transparent; outline-offset: 2px; }
+.swatch-plate { display: grid; overflow: hidden; white-space: nowrap; place-items: center; height: 2.6rem; border-radius: 12px; font-weight: 800; font-size: 0.92rem; font-variation-settings: "wdth" 85; outline: 3px solid transparent; outline-offset: 2px; }
 .swatch:hover .swatch-plate { outline-color: var(--rule); }
 .swatch:has(:checked) .swatch-plate { outline-color: var(--ink); }
 .swatch:has(:checked) .swatch-name { color: var(--ink); font-weight: 800; }
@@ -230,6 +230,11 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 750; bord
 .prose-notes hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
 .prose-notes a { font-weight: 700; text-decoration: underline; }
 .prose-notes .katex { position: relative; font-size: 1.04em; overflow-wrap: normal; }
+/* A formula wider than a phone goes over more lines, and a part that still doesn't fit scrolls. (A flex box keeps its baseline when it scrolls; an inline block doesn't.) */
+@media (max-width: 40rem) {
+  .prose-notes :not(.katex-display) > .katex > .katex-html { display: inline-flex; flex-wrap: wrap; align-items: baseline; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  .prose-notes :not(.katex-display) > .katex > .katex-html > .base { flex: none; }
+}
 .prose-notes .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.4rem 0; }
 /* A formula in a line of text can be wider than a phone: then the notes scroll sideways, not the page. */
 @media screen and (max-width: 40rem) and (pointer: coarse) { .prose-notes { overflow-x: auto; overflow-y: hidden; } }

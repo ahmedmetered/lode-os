@@ -24,7 +24,8 @@ export default function PastPaperUpload({ courseId, locale }: { courseId: number
       f.set("course", String(courseId));
       f.set("key", j.path);
       f.set("name", file.name.replace(/\.pdf$/i, ""));
-      await addPastPaper(f);
+      const added = await addPastPaper(f);
+      if (added.error) throw new Error(added.error);
       e.target.value = "";
     } catch (err) {
       setError((err as Error).message);

@@ -3,7 +3,8 @@
 import { AlignmentType, Document, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun } from "docx";
 import PptxGenJS from "pptxgenjs";
 import { MESSAGES } from "./messages.ts";
-import { aiUseNote, blocks, citation, plain, type Block, type Doc, type Run } from "./writing.ts";
+import { formulaText, isFormula, wordFormula } from "./formula.ts";
+import { aiUseNote, blocks, citation, lineRuns, type Block, type Doc, type Run } from "./writing.ts";
 
 const words = (doc: Doc) => MESSAGES[doc.language].write;
 
@@ -29,16 +30,22 @@ export function toMarkdown(doc: Doc): string {
 // ------------------------------------------------------------------------------ LaTeX
 
 export function texEscape(s: string): string {
-  return s
-    .replace(/\\/g, "\\textbackslash{}")
-    .replace(/([#$%&_{}])/g, "\\$1")
-    .replace(/~/g, "\\textasciitilde{}")
-    .replace(/\^/g, "\\textasciicircum{}");
+  const words: Record<string, string> = { "\\": "\\textbackslash{}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" };
+  return s.replace(/[\\~^#$%&_{}]/g, (c) => words[c] ?? `\\${c}`);
+}
+
+/** A formula as it was written. One that isn't valid would stop the whole document, so it stays as text. */
+function texFormula(tex: string, block: boolean): string {
+  if (!isFormula(tex)) return `\\texttt{${texEscape(tex)}}`;
+  const one = tex.replace(/\n\s*(?=\n)/g, ""); // an empty line ends a formula in LaTeX
+  if (!block) return `$${one}$`;
+  return /^\\begin\{(equation|align|gather|alignat|multline)\*?\}/.test(one) ? one : `\\[\n${one}\n\\]`;
 }
 
 /** Runs to LaTeX; [n] citations become \cite{sn} when n is a source. */
 function texRuns(runs: Run[], count: number): string {
   return runs.map((r) => {
+    if (r.math) return texFormula(r.text, r.math === "block");
     let s = texEscape(r.text).replace(/\[(\d+(?:,\s*\d+)*)\]/g, (m, inner: string) => {
       const ns = inner.split(/,\s*/).map(Number);
       return ns.every((n) => n >= 1 && n <= count) ? `\\cite{${ns.map((n) => `s${n}`).join(",")}}` : m;
@@ -80,25 +87,25 @@ export function toLatex(doc: Doc): string {
   const note = `\\noindent\\rule{\\linewidth}{0.4pt}\n\\textit{\\small ${texEscape(aiUseNote(doc.sections, doc.language, doc.kind))}}\n`;
   if (doc.kind === "presentation") {
     const frames = doc.sections.map((s) =>
-      `\\begin{frame}{${texEscape(s.heading)}}\n${texBlocks(blocks(s.body), n)}\n${s.notes.trim() ? `\\note{${texEscape(s.notes.trim())}}\n` : ""}\\end{frame}`).join("\n\n");
-    return `\\documentclass{beamer}\n\\usepackage[utf8]{inputenc}\n\\usepackage[T1]{fontenc}\n\\usepackage[${babel}]{babel}\n\\title{${texEscape(doc.title)}}\n\\date{\\today}\n\n\\begin{document}\n\\frame{\\titlepage}\n\n${frames}\n\n` +
+      `\\begin{frame}{${texRuns(lineRuns(s.heading), 0)}}\n${texBlocks(blocks(s.body), n)}\n${s.notes.trim() ? `\\note{${texRuns(lineRuns(s.notes.trim()), 0)}}\n` : ""}\\end{frame}`).join("\n\n");
+    return `\\documentclass{beamer}\n\\usepackage[utf8]{inputenc}\n\\usepackage[T1]{fontenc}\n\\usepackage[${babel}]{babel}\n\\usepackage{amsmath,amssymb}\n\\title{${texRuns(lineRuns(doc.title), 0)}}\n\\date{\\today}\n\n\\begin{document}\n\\frame{\\titlepage}\n\n${frames}\n\n` +
       (n ? `\\begin{frame}[allowframebreaks]{${texEscape(tx.references)}}\n\\footnotesize\n${bib}\\end{frame}\n\n` : "") +
       `\\begin{frame}\n${note}\\end{frame}\n\\end{document}\n`;
   }
-  const body = doc.sections.map((s) => `\\section{${texEscape(s.heading)}}\n${texBlocks(blocks(s.body), n)}`).join("\n\n");
-  return `\\documentclass[11pt,a4paper]{article}\n\\usepackage[utf8]{inputenc}\n\\usepackage[T1]{fontenc}\n\\usepackage[${babel}]{babel}\n\\usepackage[margin=2.5cm]{geometry}\n\\title{${texEscape(doc.title)}}\n\\date{\\today}\n\n\\begin{document}\n\\maketitle\n\n${body}\n\n` +
+  const body = doc.sections.map((s) => `\\section{${texRuns(lineRuns(s.heading), 0)}}\n${texBlocks(blocks(s.body), n)}`).join("\n\n");
+  return `\\documentclass[11pt,a4paper]{article}\n\\usepackage[utf8]{inputenc}\n\\usepackage[T1]{fontenc}\n\\usepackage[${babel}]{babel}\n\\usepackage{amsmath,amssymb}\n\\usepackage[margin=2.5cm]{geometry}\n\\title{${texRuns(lineRuns(doc.title), 0)}}\n\\date{\\today}\n\n\\begin{document}\n\\maketitle\n\n${body}\n\n` +
     (n ? `\\renewcommand{\\refname}{${texEscape(tx.references)}}\n${bib}\n` : "") + `${note}\\end{document}\n`;
 }
 
 // ------------------------------------------------------------------------------ Word
 
-const docxRuns = (runs: Run[]) => runs.map((r) => new TextRun({ text: r.text, bold: r.b, italics: r.i, font: r.code ? "Consolas" : undefined }));
+const docxRuns = (runs: Run[]) => runs.map((r) => (r.math && wordFormula(r.text)) || new TextRun({ text: r.text, bold: r.b, italics: r.i, font: r.code ? "Consolas" : undefined }));
 
 export async function toDocx(doc: Doc): Promise<Buffer> {
   const tx = words(doc);
-  const children: Paragraph[] = [new Paragraph({ text: doc.title, heading: HeadingLevel.TITLE })];
+  const children: Paragraph[] = [new Paragraph({ children: docxRuns(lineRuns(doc.title)), heading: HeadingLevel.TITLE })];
   for (const s of doc.sections) {
-    children.push(new Paragraph({ text: s.heading, heading: HeadingLevel.HEADING_1 }));
+    children.push(new Paragraph({ children: docxRuns(lineRuns(s.heading)), heading: HeadingLevel.HEADING_1 }));
     for (const b of blocks(s.body)) {
       if (b.type === "h") children.push(new Paragraph({ children: docxRuns(b.runs), heading: HeadingLevel.HEADING_2 }));
       else if (b.type === "li") children.push(new Paragraph({ children: docxRuns(b.runs), numbering: { reference: b.ordered ? "numbers" : "bullets", level: Math.min(b.depth, 2) } }));
@@ -128,6 +135,9 @@ export async function toDocx(doc: Doc): Promise<Buffer> {
 
 // ------------------------------------------------------------------------------ PowerPoint
 
+/** Text boxes here can't hold equations: formulas become text, such as P = V²/R. */
+const plain = (runs: Run[]) => runs.map((r) => (r.math ? formulaText(r.text) : r.text)).join("");
+
 /** A 16:9 deck: a band in the course colour, black on white. */
 export async function toPptx(doc: Doc, color = "#111111"): Promise<Buffer> {
   const tx = words(doc);
@@ -140,19 +150,19 @@ export async function toPptx(doc: Doc, color = "#111111"): Promise<Buffer> {
 
   const title = pptx.addSlide();
   band(title);
-  title.addText(doc.title, { x: 0.8, y: 2.4, w: 11.7, h: 2, fontSize: 40, bold: true, color: "111111", fontFace: "Arial", valign: "bottom" });
+  title.addText(plain(lineRuns(doc.title)), { x: 0.8, y: 2.4, w: 11.7, h: 2, fontSize: 40, bold: true, color: "111111", fontFace: "Arial", valign: "bottom" });
 
   doc.sections.forEach((s, i) => {
     const slide = pptx.addSlide();
     band(slide);
-    slide.addText(s.heading, { x: 0.8, y: 0.55, w: 11.7, h: 1, fontSize: 30, bold: true, color: "111111", fontFace: "Arial", valign: "top" });
+    slide.addText(plain(lineRuns(s.heading)), { x: 0.8, y: 0.55, w: 11.7, h: 1, fontSize: 30, bold: true, color: "111111", fontFace: "Arial", valign: "top" });
     const items = blocks(s.body).map((b) => ({
       text: plain(b.runs),
       options: { bullet: b.type === "li" ? (b.ordered ? { type: "number" as const } : { code: "25AA" }) : false, indentLevel: b.type === "li" ? b.depth : 0, breakLine: true },
     }));
     if (items.length) slide.addText(items, { x: 0.8, y: 1.75, w: 11.7, h: 5, fontSize: 20, color: "222222", fontFace: "Arial", valign: "top", paraSpaceAfter: 8 });
     slide.addText(String(i + 2), { x: 12.2, y: 6.85, w: 0.8, h: 0.4, fontSize: 12, color: "555555", align: "right" });
-    if (s.notes.trim()) slide.addNotes(s.notes.trim());
+    if (s.notes.trim()) slide.addNotes(plain(lineRuns(s.notes.trim())));
   });
 
   const last = pptx.addSlide();

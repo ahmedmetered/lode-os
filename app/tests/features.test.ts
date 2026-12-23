@@ -155,3 +155,26 @@ test("announcements: a date with a deadline word is found, a past or idle date i
   assert.deepEqual(found.map((f) => [f.title, f.date, f.time]), [["Semester project", "2027-01-13", "23:59"]]);
   assert.deepEqual(deadlinesInText("Slides online", "I uploaded the slides of 20/12/2026.", "2026-12-15"), []);
 });
+
+test("exports keep formulas: LaTeX as written, equations in Word, readable text in PowerPoint", async () => {
+  const { toLatex, toDocx, toPptx } = await import("../src/lib/export-doc.ts");
+  const { formulaText } = await import("../src/lib/formula.ts");
+  const { default: JSZip } = await import("jszip");
+  assert.equal(formulaText("P = \\frac{V^2}{R}"), "P = V²/R");
+  assert.equal(formulaText("20\\,^\\circ\\text{C}"), "20 °C");
+  assert.equal(formulaText("\\nope{x"), "\\nope{x");
+  const body = "The loss is $P = R\\,I^2$, for $5 and $10.\n\n$$\n\\eta = \\frac{P_{out}}{P_{in}}\n$$\n\n- bad $\\nope{x}$";
+  const doc = {
+    id: 1, kind: "report" as const, title: "Why $V^2$ matters", brief: "", language: "en" as const, course_id: null, research_id: null, updated_at: "2026-12-17", sources: [],
+    sections: [{ id: "a", heading: "The $I^2R$ loss", goal: "", points: [], body, ai_body: "", notes: "Say $V^2$." }],
+  };
+  const tex = toLatex(doc);
+  assert.ok(tex.includes("\\usepackage{amsmath,amssymb}") && tex.includes("$P = R\\,I^2$") && tex.includes("\\section{The $I^2R$ loss}"));
+  assert.ok(tex.includes("\\[\n\\eta = \\frac{P_{out}}{P_{in}}\n\\]") && tex.includes("\\$5 and \\$10"));
+  assert.ok(tex.includes("\\texttt{\\textbackslash{}nope"), "a formula that isn't valid can't break the file");
+  const part = async (file: Buffer, name: string) => (await JSZip.loadAsync(file)).file(name)!.async("string");
+  const word = await part(await toDocx(doc), "word/document.xml");
+  assert.ok(word.includes("<m:oMath>") && word.includes("<m:f>") && word.includes("<m:sSup>") && !word.includes("\\frac"));
+  const slide = await part(await toPptx({ ...doc, kind: "presentation" as const }), "ppt/slides/slide2.xml");
+  assert.ok(slide.includes("P = R I²") && slide.includes("η = P_out/P_in") && slide.includes("The I²R loss") && !slide.includes("\\frac"));
+});

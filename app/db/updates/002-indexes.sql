@@ -1,0 +1,21 @@
+-- The lookups pages and the connector make on every request, and the ones a delete makes on the tables below it.
+create index slots_user on slots (user_id);
+create index slots_course on slots (course_id);
+create index exams_user_date on exams (user_id, date);
+create index exams_course on exams (course_id);
+create index lectures_user on lectures (user_id);
+create index study_tasks_course on study_tasks (course_id);
+create index study_tasks_lecture on study_tasks (lecture_id);
+create index deadlines_lecture on deadlines (lecture_id);
+create index flashcards_course on flashcards (course_id);
+create index past_papers_user on past_papers (user_id);
+create index questions_user on questions (user_id);
+create index questions_course on questions (course_id);
+create index questions_lecture on questions (lecture_id);
+create index questions_exam_pack on questions (exam_pack_id) where exam_pack_id is not null;
+create index question_attempts_question on question_attempts (question_id, created_at desc);
+create index question_attempts_user on question_attempts (user_id);
+create index oral_sessions_user on oral_sessions (user_id);
+create index libretto_user on libretto (user_id);
+create index course_files_user on course_files (user_id);
+create index pdf_files_user on pdf_files (user_id);

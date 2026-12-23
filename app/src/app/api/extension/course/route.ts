@@ -1,6 +1,7 @@
 // Adds the course whose page the student is on. POST { code, title, professor, start, source }
 import { database } from "@/lib/db";
 import { cors, extensionUser, json } from "@/lib/extension-auth";
+import { readJson } from "@/lib/read-json";
 import { isDate } from "@/lib/extension-import";
 import { LINE_COLORS } from "@/lib/lines";
 import { MESSAGES } from "@/lib/messages";
@@ -11,7 +12,9 @@ export async function POST(req: Request) {
   const userId = await extensionUser(req);
   if (!userId) return json({ error: "bad_code" }, 401);
   const db = database();
-  const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const sent = await readJson(req, 20_000);
+  if (sent === "too_big") return json({ error: "Too much at once." }, 413);
+  const b = sent as Record<string, unknown> | null;
   const str = (k: string, max: number) => (typeof b?.[k] === "string" ? (b[k] as string).trim().slice(0, max) : "");
   const { data: p } = await db.from("profiles").select("locale").eq("id", userId).single();
   const t = MESSAGES[p?.locale === "en" ? "en" : "it"];

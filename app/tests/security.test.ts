@@ -68,3 +68,18 @@ test("an edited section can't start another lecture in the course guide", () => 
   assert.equal(sectionProblem("text\n# === week#1,1 14/09/2026 ===\nmore"), "heading");
   assert.equal(sectionProblem("plain text, week#1 mentioned"), null);
 });
+
+test("a request's JSON is only read up to its limit, without trusting content-length", async () => {
+  const { readJson } = await import("../src/lib/read-json.ts");
+  const post = (body: string) => new Request("http://x/", { method: "POST", duplex: "half", body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(body)); c.close(); } }) } as RequestInit);
+  assert.deepEqual(await readJson(post('{"a":"è"}'), 100), { a: "è" });
+  assert.equal(await readJson(post(JSON.stringify("x".repeat(200))), 100), "too_big");
+  for (const bad of ["", "{", "5"]) assert.equal(await readJson(post(bad), 100), null);
+});
+
+test("an open section notices when it was changed somewhere else", async () => {
+  const { sectionVersion } = await import("../src/lib/section-version.ts");
+  const s = { heading: "A", body: "text", notes: "" };
+  assert.equal(sectionVersion(s), sectionVersion({ ...s }));
+  for (const o of [{ ...s, body: "texT" }, { ...s, notes: "n" }, { heading: "At", body: "ext", notes: "" }]) assert.notEqual(sectionVersion(o), sectionVersion(s));
+});

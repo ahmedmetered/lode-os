@@ -1,8 +1,8 @@
 "use client";
 // The writing editor: one section or slide at a time.
 import { useActionState, useState } from "react";
-import type { FormState } from "@/lib/form-state";
-import { saveSection } from "@/lib/writing-actions";
+import { saveSection, type SaveState } from "@/lib/writing-actions";
+import { sectionVersion } from "@/lib/section-version";
 import { type DocKind, type Section, type Status } from "@/lib/writing";
 import { MESSAGES, type Locale } from "@/lib/messages";
 import SubmitButton from "@/components/SubmitButton";
@@ -26,11 +26,22 @@ export function SectionEditor({ doc, kind, section, n, locale }: {
 }) {
   const t = MESSAGES[locale];
   const slide = kind === "presentation";
+  // `base` is the saved text these fields started from.
+  const [base, setBase] = useState(section);
   const [body, setBody] = useState(section.body);
   const [notes, setNotes] = useState(section.notes);
   const [heading, setHeading] = useState(section.heading);
-  const [saved, save, saving] = useActionState<FormState, FormData>(saveSection, {});
-  const dirty = body !== section.body || notes !== section.notes || heading !== section.heading;
+  const [saved, save, saving] = useActionState<SaveState, FormData>(saveSection, {});
+  const dirty = body !== base.body || notes !== base.notes || heading !== base.heading;
+  // The saved text is newer than these fields: after our own save, or because the AI app wrote it. What
+  // was typed and not saved is never replaced: saving it then is refused, and the student is told.
+  const now = sectionVersion(section), newer = now !== sectionVersion(base), ours = saved.version === now;
+  if (newer && (ours || !dirty)) {
+    setBase(section);
+    if (!ours) { setBody(section.body); setNotes(section.notes); }
+    if (!ours || heading.trim() === section.heading) setHeading(section.heading);
+  }
+  const problem = saved.error ?? (newer && dirty && !ours ? t.write.changed : undefined);
   const id = `s-${section.id}`;
 
   return (
@@ -38,6 +49,7 @@ export function SectionEditor({ doc, kind, section, n, locale }: {
       <form action={save} className="flex flex-col gap-3" aria-label={`${slide ? t.write.slide : t.write.section} ${n}`}>
         <input type="hidden" name="doc" value={doc} />
         <input type="hidden" name="section" value={section.id} />
+        <input type="hidden" name="was" value={sectionVersion(base)} />
         <label className="field">{t.write.heading}
           <input className="input font-bold" name="heading" value={heading} onChange={(e) => setHeading(e.target.value)} maxLength={200} required />
         </label>
@@ -57,7 +69,7 @@ export function SectionEditor({ doc, kind, section, n, locale }: {
             {!slide && <> · <span className="num">{t.write.wordsCount(words(body))}</span>{section.words ? ` (${t.write.target(section.words)})` : ""}</>}
           </span>
         </div>
-        <Problem text={saved.error} />
+        <Problem text={problem} />
       </form>
     </div>
   );

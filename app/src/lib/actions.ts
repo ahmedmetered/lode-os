@@ -10,11 +10,13 @@ import { LINE_COLORS } from "./lines.ts";
 import { getT } from "./i18n.ts";
 import { isLocale } from "./messages.ts";
 import type { Profile } from "./data.ts";
+import type { FormState } from "./form-state.ts";
+import { firstLectureDay, moveCourseStart } from "./course-start.ts";
 import { lectureTitle, parseNotes, replaceSection, sectionProblem } from "./notes.ts";
 import { removeCourse, removeLecture } from "./cleanup.ts";
 import { queueFor, type QueueInput, type QueueResult } from "./queue.ts";
 import { isTheme } from "./theme.ts";
-import { todayISO } from "./dates.ts";
+import { longDate, todayISO } from "./dates.ts";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,17 +27,23 @@ function ok<T>(r: { data: T; error: { message: string } | null }): T {
   return r.data;
 }
 
+/** What the form says when the database refuses, without its own wording. */
+async function refused(e: { message: string }): Promise<FormState> {
+  console.error("not saved:", e.message);
+  return { error: (await getT()).t.error.notSaved };
+}
+
 async function replan() {
   const userId = STUDENT;
   await rebuildPlan(database(), userId);
 }
 
-export async function createCourse(f: FormData) {
+export async function createCourse(_prev: FormState, f: FormData): Promise<FormState> {
   const code = str(f, "code").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 16);
-  const title = str(f, "title");
+  const title = str(f, "title").slice(0, 200);
   const start = dateOrNull(f, "start_date");
   const { t } = await getT();
-  if (!code || !title || !start) throw new Error(t.courses.errRequired);
+  if (!code || !title || !start) return { error: t.courses.errRequired };
   const sb = database();
   const { count } = await sb.from("courses").select("id", { count: "exact", head: true });
   const { data, error } = await sb.from("courses").insert({
@@ -47,36 +55,46 @@ export async function createCourse(f: FormData) {
     cfu: Number(str(f, "cfu")) || null,
     color: LINE_COLORS[(count ?? 0) % LINE_COLORS.length],
   }).select("id").single();
-  if (error) throw new Error(error.code === "23505" ? t.courses.errCodeTaken : error.message);
+  if (error) return error.code === "23505" ? { error: t.courses.errCodeTaken } : refused(error);
   revalidatePath("/", "layout");
   redirect(`/courses/${data.id}`);
 }
 
-export async function updateCourse(f: FormData) {
+export async function updateCourse(_prev: FormState, f: FormData): Promise<FormState> {
   const id = Number(f.get("id"));
   const c = await getCourse(id);
-  if (!c) return;
+  const { t } = await getT();
+  if (!c) return { error: t.upload.errCourse };
+  const start = dateOrNull(f, "start_date") ?? c.start_date, end = dateOrNull(f, "end_date");
+  if (end && end < start) return { error: t.courses.errEnd };
+  if (start !== c.start_date) {
+    const db = database();
+    if (!(await moveCourseStart(db, c.user_id, c, start))) return { error: t.courses.errStartLate(longDate((await firstLectureDay(db, c.id)) ?? start, t.intl)) };
+  }
   const picked = str(f, "color");
-  ok(await database().from("courses").update({
-    title: str(f, "title") || c.title,
+  const { error } = await database().from("courses").update({
+    title: str(f, "title").slice(0, 200) || c.title,
     professor: str(f, "professor"),
     language: str(f, "language") || c.language,
     spoken_language: str(f, "spoken_language") || null,
-    start_date: dateOrNull(f, "start_date") ?? c.start_date,
-    end_date: dateOrNull(f, "end_date"),
-    cfu: Number(str(f, "cfu")) || null,
+    end_date: end,
     color: picked && (LINE_COLORS as readonly string[]).includes(picked) ? picked : c.color,
-  }).eq("id", id));
+  }).eq("id", id);
+  if (error) return refused(error);
+  if (start !== c.start_date) await replan();
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
-export async function addSlot(f: FormData) {
+export async function addSlot(_prev: FormState, f: FormData): Promise<FormState> {
   const courseId = Number(f.get("course_id"));
   const weekday = Number(f.get("weekday"));
   const start = str(f, "start"), end = str(f, "end");
-  if (!courseId || !weekday || !start || !end || end <= start) throw new Error((await getT()).t.course.errSlot);
-  ok(await database().from("slots").insert({ course_id: courseId, weekday, start, end, room: str(f, "room") }));
+  if (!courseId || !weekday || !start || !end || end <= start) return { error: (await getT()).t.course.errSlot };
+  const { error } = await database().from("slots").insert({ course_id: courseId, weekday, start, end, room: str(f, "room") });
+  if (error) return refused(error);
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 export async function deleteSlot(f: FormData) {
@@ -84,21 +102,23 @@ export async function deleteSlot(f: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function addExam(f: FormData) {
+export async function addExam(_prev: FormState, f: FormData): Promise<FormState> {
   const { t } = await getT();
   const date = dateOrNull(f, "date");
-  if (!date) throw new Error(t.exams.errDate);
+  if (!date) return { error: t.exams.errDate };
   const courseId = Number(f.get("course_id")) || null;
   const c = courseId ? await getCourse(courseId) : undefined;
   const kind = ["written", "oral", "project", "other"].includes(str(f, "kind")) ? str(f, "kind") : "written";
-  ok(await database().from("exams").insert({
+  const { error } = await database().from("exams").insert({
     course_id: courseId, title: str(f, "title") || t.exams.defaultTitle(c?.code), date,
     time: str(f, "time"), kind, room: str(f, "room"), notes: str(f, "notes"),
     registration_opens: dateOrNull(f, "registration_opens"),
     registration_closes: dateOrNull(f, "registration_closes"),
-  }));
+  });
+  if (error) return refused(error);
   await replan();
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** The student says whether they are enrolled in an exam. */

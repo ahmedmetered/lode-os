@@ -25,14 +25,14 @@ export default function CourseHeader({ course, current, t }: { course: Course; c
     <header className="mb-8" style={{ ["--line" as string]: course.color }}>
       <div className="h-3 rounded-full" style={{ background: course.color }} aria-hidden />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pt-5">
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
           <span
-            className="grid h-16 min-w-[4.5rem] place-items-center rounded-[14px] px-2 text-[1.5rem] font-extrabold"
+            className="grid h-16 min-w-[4.5rem] max-w-full shrink-0 place-items-center whitespace-nowrap rounded-[14px] px-2 text-[1.5rem] font-extrabold"
             style={{ background: course.color, color: onLine(course.color), fontVariationSettings: '"wdth" 82' }}
           >
             {course.code}
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-[1_1_12rem]">
             <h1 className="t-display">{course.title}</h1>
             {course.professor && <p className="muted mt-1 font-semibold">{course.professor}</p>}
           </div>

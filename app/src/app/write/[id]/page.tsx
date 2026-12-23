@@ -14,9 +14,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: data?.title ?? (await getT()).t.write.title };
 }
 
-/** Changes when a section's saved content changes, so its editor reloads after a save or a draft. */
-const version = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h.toString(36); };
-
 export default async function Editor({ params }: { params: Promise<{ id: string }> }) {
   const { t, locale } = await getT();
   const sb = database();
@@ -85,7 +82,7 @@ export default async function Editor({ params }: { params: Promise<{ id: string 
                   {s.points.length > 0 && <ul className="ml-5 mt-2 list-[square]">{s.points.map((p, j) => <li key={j}>{p}</li>)}</ul>}
                 </details>
               )}
-              <SectionEditor key={`${s.id}:${version(s.heading + s.body + s.notes + s.ai_body)}`} doc={doc.id} kind={doc.kind} section={s} n={i + 1} locale={locale} />
+              <SectionEditor doc={doc.id} kind={doc.kind} section={s} n={i + 1} locale={locale} />
               {<AskClaude quiet say={t.ownClaude.say.section(s.heading, s.id, doc.title, doc.id)} connected={claude} t={t} title={sectionStatus(s) === "empty" ? t.ownClaude.sectionAsk : t.ownClaude.sectionAgain} className="mt-3 border-t border-[var(--rule)] pt-1" />}
             </section>
           ))}

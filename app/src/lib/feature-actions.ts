@@ -13,19 +13,25 @@ import { course as getCourse } from "./data.ts";
 import { courseProgress } from "./progress.ts";
 import { SESSION_MINUTES, orderCards, orderQuestions, planSession } from "./session.ts";
 import type { Json } from "./database.types.ts";
+import type { FormState } from "./form-state.ts";
 
 const id = (f: FormData, k = "id") => Number(f.get(k));
+
+/** A change that didn't reach the database shows the error page instead of looking done. */
+function saved({ error }: { error: { message: string } | null }) {
+  if (error) throw new Error(error.message);
+}
 
 /** Accept or dismiss a date found in the notes. Accepted ones go to the calendar and its feed. */
 export async function setDeadline(f: FormData) {
   const status = f.get("status") === "accepted" ? "accepted" : "dismissed";
-  await database().from("deadlines").update({ status }).eq("id", id(f));
+  saved(await database().from("deadlines").update({ status }).eq("id", id(f)));
   revalidatePath("/", "layout");
 }
 
 /** Marks a lecture's first study pass done (what you missed). */
 export async function markStudied(f: FormData) {
-  await database().from("study_tasks").update({ done: true }).eq("lecture_id", id(f)).eq("kind", "first_pass");
+  saved(await database().from("study_tasks").update({ done: true }).eq("lecture_id", id(f)).eq("kind", "first_pass"));
   revalidatePath("/", "layout");
 }
 
@@ -111,7 +117,7 @@ export async function reviewCard(f: FormData) {
 }
 
 export async function suspendCard(f: FormData) {
-  await database().from("flashcards").update({ suspended: true }).eq("id", id(f));
+  saved(await database().from("flashcards").update({ suspended: true }).eq("id", id(f)));
   revalidatePath("/flashcards");
   revalidatePath("/study/[id]", "page");
 }
@@ -150,23 +156,28 @@ export async function nextStep(f: FormData) {
 
 // ------------------------------------------------------------------ libretto
 
-export async function addLibretto(f: FormData) {
+export async function addLibretto(_prev: FormState, f: FormData): Promise<FormState> {
   const name = String(f.get("name") ?? "").trim().slice(0, 120);
   const cfu = Number(String(f.get("cfu")).replace(",", "."));
   const passFail = f.get("pass_fail") === "on";
   const grade = passFail ? null : Number(f.get("grade"));
-  if (!name || !(cfu > 0 && cfu <= 60) || (grade !== null && !(grade >= 18 && grade <= 30))) return;
+  if (!name || !(cfu > 0 && cfu <= 60) || (grade !== null && !(Number.isInteger(grade) && grade >= 18 && grade <= 30))) return { error: (await getT()).t.libretto.errFields };
   const date = String(f.get("passed_on") ?? "");
-  await database().from("libretto").insert({
+  const { error } = await database().from("libretto").insert({
     name, cfu, grade, lode: grade === 30 && f.get("lode") === "on",
     passed_on: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
     course_id: Number(f.get("course")) || null,
   });
+  if (error) {
+    console.error("libretto not saved:", error.message);
+    return { error: (await getT()).t.error.notSaved };
+  }
   revalidatePath("/libretto");
+  return { ok: true };
 }
 
 export async function removeLibretto(f: FormData) {
-  await database().from("libretto").delete().eq("id", id(f));
+  saved(await database().from("libretto").delete().eq("id", id(f)));
   revalidatePath("/libretto");
 }
 
@@ -184,11 +195,17 @@ export async function newExtensionCode(): Promise<{ code: string }> {
 }
 
 /** Saves an uploaded past paper (a PDF already in the file store) for a course. */
-export async function addPastPaper(f: FormData) {
+export async function addPastPaper(f: FormData): Promise<FormState> {
   const userId = STUDENT;
   const key = String(f.get("key")), name = String(f.get("name")).slice(0, 120);
-  if (!/\.pdf$/i.test(key) || !(await ownsKey(userId, key))) return;
-  await database().from("past_papers").insert({ course_id: Number(f.get("course")), name, file_path: key });
+  const { t } = await getT();
+  if (!/\.pdf$/i.test(key) || !(await ownsKey(userId, key))) return { error: t.upload.errType };
+  const { error } = await database().from("past_papers").insert({ course_id: Number(f.get("course")), name, file_path: key });
+  if (error) {
+    console.error("past paper not saved:", error.message);
+    return { error: t.error.notSaved };
+  }
   revalidatePath(`/courses/${Number(f.get("course"))}/practice`);
   revalidatePath(`/courses/${Number(f.get("course"))}/exam`);
+  return { ok: true };
 }

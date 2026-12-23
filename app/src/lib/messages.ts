@@ -76,6 +76,8 @@ const enBase = {
     submit: "Add course",
     errCodeTaken: "You already have a course with that code.",
     errRequired: "Code, title and first lecture date are required.",
+    errEnd: "The last lecture can't be before the first one.",
+    errStartLate: (d: string) => `There is already a lecture on ${d}: the course can't start after it.`,
   },
   course: {
     del: {
@@ -105,7 +107,7 @@ const enBase = {
     lineColorHint: "Pick a colour to tell your courses apart.",
     colorNames: ["Red · M1", "Green · M2", "Yellow · M3", "Blue · M4", "Lilac · M5", "Pink · M6", "Teal", "Brown"],
     usedBy: (codes: string): string => `also ${codes}`,
-    save: "Save",
+    save: "Save", saved: "Saved",
     errSlot: "Pick a day and a start time before the end time.",
   },
   upload: {
@@ -200,7 +202,8 @@ const enBase = {
   },
   error: {
     title: "That didn't go through",
-    body: "Nothing was saved. Check the fields (for a timetable slot, the end time must be after the start) and try again.",
+    body: "The last change wasn't saved. Try again; if it happens again, reload the page.",
+    notSaved: "That couldn't be saved. Try again.",
     retry: "Try again",
     home: "Back to Today",
   },
@@ -280,6 +283,8 @@ const itBase: typeof enBase = {
     submit: "Aggiungi corso",
     errCodeTaken: "Hai già un corso con quel codice.",
     errRequired: "Servono codice, nome del corso e data della prima lezione.",
+    errEnd: "L'ultima lezione non può essere prima della prima.",
+    errStartLate: (d) => `C'è già una lezione ${d}: il corso non può iniziare dopo.`,
   },
   course: {
     del: {
@@ -309,7 +314,7 @@ const itBase: typeof enBase = {
     lineColorHint: "Scegli un colore per distinguere i tuoi corsi.",
     colorNames: ["Rosso · M1", "Verde · M2", "Giallo · M3", "Blu · M4", "Lilla · M5", "Rosa · M6", "Verde acqua", "Marrone"],
     usedBy: (codes: string): string => `anche ${codes}`,
-    save: "Salva",
+    save: "Salva", saved: "Salvato",
     errSlot: "Scegli un giorno e un orario di inizio prima di quello di fine.",
   },
   upload: {
@@ -404,7 +409,8 @@ const itBase: typeof enBase = {
   },
   error: {
     title: "Non è andato a buon fine",
-    body: "Non è stato salvato nulla. Controlla i campi (per una lezione in orario, la fine deve venire dopo l'inizio) e riprova.",
+    body: "L'ultima modifica non è stata salvata. Riprova; se succede ancora, ricarica la pagina.",
+    notSaved: "Non è stato possibile salvare. Riprova.",
     retry: "Riprova",
     home: "Torna a Oggi",
   },

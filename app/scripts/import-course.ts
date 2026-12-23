@@ -18,6 +18,7 @@ const { values: v } = parseArgs({
     code: { type: "string" }, title: { type: "string" }, dir: { type: "string" },
     professor: { type: "string", default: "" }, start: { type: "string" }, transcripts: { type: "string" },
     language: { type: "string", default: "English" }, spoken: { type: "string" },
+    replace: { type: "boolean", default: false },
   },
 });
 if (!v.code || !v.title || !v.dir) {
@@ -42,18 +43,27 @@ if (!course) {
 }
 
 let n = 0;
+const kept: string[] = [];
 for (const e of lectures) {
   // In merged files each lecture is followed by the "---" that joined it to the next one.
   const text = e.rawContent.replace(/\n---\s*$/, "") + "\n";
   const tf = v.transcripts ? path.join(v.transcripts, "work", workKey(e), "transcript.txt") : "";
   const transcript = tf && existsSync(tf) ? readFileSync(tf, "utf8") : null;
+  // Notes already in Lode may have been corrected there: they are only replaced when asked.
+  const { data: had, error: unread } = await db.from("lectures").select("notes_md").eq("course_id", course.id).eq("week", e.week).eq("ord", e.order).maybeSingle();
+  if (unread) throw new Error(unread.message);
+  if (had?.notes_md && !v.replace) {
+    if (had.notes_md.trim() !== text.trim()) kept.push(`W${e.week} L${e.order}`);
+    continue;
+  }
   const { data: l, error } = await db.from("lectures").upsert(
     { user_id: STUDENT, course_id: course.id, week: e.week, ord: e.order, date: fromDMY(e.date), state: "waiting_for_notes" },
     { onConflict: "course_id,week,ord" },
   ).select("id, user_id, course_id, week, ord, date").single();
   if (error) throw new Error(error.message);
   if (transcript) await db.from("lectures").update({ transcript }).eq("id", l.id);
-  await notesReady(db, l, course.code, text, "");
+  if (!(await notesReady(db, l, course.code, text, ""))) throw new Error(`W${e.week} L${e.order} could not be saved.`);
   n++;
 }
 console.log(`${v.code}: ${n} lecture(s) imported.`);
+if (kept.length) console.log(`Left as they are, because Lode has other notes for them: ${kept.join(", ")}. To replace those too, run it again with --replace.`);
