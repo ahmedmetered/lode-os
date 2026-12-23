@@ -1,6 +1,6 @@
 // The rest of what the student's own Claude can do in Lode: transcripts from their computer, oral
-// exams, solutions on paper, handwritten PDFs, the glossary, research, and reports. Same rules as
-// claude-tools.ts: nothing deletes, nothing calls an AI.
+// exams, solutions on paper, handwritten PDFs, the glossary, research, and reports. Nothing here
+// deletes (claude-manage-tools.ts does), and nothing calls an AI.
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

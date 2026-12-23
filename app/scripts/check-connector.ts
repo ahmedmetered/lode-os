@@ -18,6 +18,7 @@ import { MESSAGES } from "../src/lib/messages.ts";
 import { queueFor } from "../src/lib/queue.ts";
 import { STUDENT, database } from "../src/lib/db.ts";
 import { readPdfs } from "./read-pdfs.ts";
+import { checkManage } from "./check-manage.ts";
 
 const SITE = (process.env.SITE_URL ?? "http://localhost:3400").replace(/\/+$/, ""), db = database();
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
@@ -198,7 +199,9 @@ try {
   ok("get_document and list_documents show it", (await a("get_document", { document_id: doc.document_id })).text.includes("Paper 2") && (await a("list_documents")).text.includes("Braking report"));
 
   const { tools } = await a("list_waiting"), names = (await tools.listTools()).tools;
-  ok(`all ${names.length} tools were tried, and none says it deletes`, names.every((x) => x.annotations?.destructiveHint !== true) && names.length === 28);
+  const deleting = names.filter((x) => x.name.startsWith("delete_"));
+  ok(`all ${names.length} tools are there, and what deletes says so and asks first`, names.length === 53 && deleting.length > 5 && deleting.every((x) => x.annotations?.destructiveHint === true && "confirm" in (x.inputSchema.properties ?? {})));
+  await checkManage({ db, user: A.id, course: A.course, lecture: lid, paper, document: doc.document_id, a, ok });
 
   console.log("Limits and disconnecting");
   ok("a body over 2 MB is refused", (await fetch(`${SITE}/api/mcp`, { method: "POST", headers: { authorization: `Bearer ${inA.access_token}`, "content-type": "application/json" }, body: "x".repeat(2_100_000) })).status === 413);

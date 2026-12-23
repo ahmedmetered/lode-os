@@ -32,6 +32,18 @@ claude mcp add --transport http --scope user lode http://localhost:3400/api/mcp
 
 Then type `/mcp` in Claude Code, connect `lode`, and press **Allow** on the page that opens. Cursor, VS Code and other apps on your computer that can add an MCP server over HTTP take the same address. The flow has been tried for real with Claude only.
 
+Besides writing notes, questions and reports, your AI can run Lode for you when you ask it in the chat:
+
+- create, change and delete courses, and delete lectures, slides and past exams;
+- correct a section of the notes, restore the original, or ask for new notes;
+- keep the timetable, exams, deadlines and study plan, and tick off what you've studied;
+- quiz you on flashcards and save how it went, and keep your libretto;
+- change the outline of a report, and your study time.
+
+Deleting takes two steps: Lode first answers with what would go and tells your AI to show you, and only then accepts the deletion. It is your AI app that has to ask you, so read before you say yes. Letting other apps in, and the codes that connect them, stay in Lode.
+
+**Connected before 23 December 2026?** You allowed less then. Press "Disconnect your AI" in Settings and connect again to read what it can do now.
+
 Each page in Lode then gives you a sentence to paste, such as "Write the notes for SIG W3 L1". What your AI reads goes to that AI's provider, under your account there.
 
 ## Add a lecture
@@ -86,7 +98,7 @@ npm run check:connector   # every connector tool against the running app; needs 
 ```
 
 - `src/app`: the pages and API routes. `src/lib`: everything behind them. `src/components`: shared parts of the pages.
-- `src/lib/claude-tools.ts` and `claude-study-tools.ts`: the connector's tools. `claude-auth.ts`: how an AI app is let in.
+- `src/lib/claude-tools.ts`, `claude-study-tools.ts` and `claude-manage-tools.ts`: the connector's tools; the last one changes and deletes. `claude-auth.ts`: how an AI app is let in.
 - `src/transcribe`: speech to text in the browser. `npm run public` builds it for the app and the extension.
 - `scripts/worker.ts` reads the text of new PDFs and deletes unused uploads. `npm start` runs it next to the app.
 - `db/schema.sql` is the database. After changing it, make `src/lib/database.types.ts` again; its first line says how.
