@@ -38,9 +38,9 @@ export default function TaskList({ tasks, courses, t, showDate = false }: {
               </SubmitButton>
             </form>
             <span className="flex flex-col items-start gap-1 pt-0.5 sm:flex-row sm:items-center sm:gap-3">
-              {c ? <LineBadge code={c.code} color={c.color} /> : <span className="badge border-2 border-[var(--rule)]">—</span>}
+              {c ? <LineBadge code={c.code} color={c.color} /> : <span className="badge border-2 border-[var(--rule)]">-</span>}
               <span className="num w-[3.4rem] text-[0.92rem] font-extrabold leading-tight">
-                {task.week != null && task.ord != null ? t.weekLectureShort(task.week, task.ord) : "—"}
+                {task.week != null && task.ord != null ? t.weekLectureShort(task.week, task.ord) : "-"}
                 {showDate && <span className="t-meta block text-[0.8rem] font-semibold">{shortDate(task.date, t.intl)}</span>}
               </span>
             </span>

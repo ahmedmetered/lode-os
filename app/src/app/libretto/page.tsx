@@ -23,7 +23,7 @@ export default async function Libretto() {
   const weighted = weightedAverage(exams);
   const arithmetic = arithmeticAverage(exams);
   const cfu = exams.reduce((a, e) => a + e.cfu, 0);
-  const fmt = (n: number | null, d = 2) => (n === null ? "–" : n.toLocaleString(t.intl, { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const fmt = (n: number | null, d = 2) => (n === null ? "-" : n.toLocaleString(t.intl, { minimumFractionDigits: d, maximumFractionDigits: d }));
   const cs = await courses();
 
   return (
@@ -101,7 +101,7 @@ export default async function Libretto() {
             {cs.length > 0 && (
               <label className="field">{t.libretto.course}
                 <select className="input" name="course" defaultValue="">
-                  <option value="">–</option>
+                  <option value="">-</option>
                   {cs.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.title}</option>)}
                 </select>
               </label>

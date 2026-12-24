@@ -36,7 +36,7 @@ export default async function Setup({ params, searchParams }: { params: Promise<
                 <li key={s.id} className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-[var(--rule)] py-3">
                   <span>
                     <span className="font-extrabold">{day(s.weekday)}</span>
-                    <span className="num ml-3 font-semibold">{s.start}–{s.end}</span>
+                    <span className="num ml-3 font-semibold">{s.start}-{s.end}</span>
                     {s.room && <span className="t-meta ml-3">{s.room}</span>}
                   </span>
                   <form action={deleteSlot}>

@@ -48,7 +48,7 @@
   --stop-bg: #3d1713;
   --stop-ink: #ff9b8f;
   --go: #4cc98a;
-  --shadow: #000000;
+  --shadow: #08060c;
   --gold: #ffd23f; --gold-on: #17131e; --pink: #ff8cc4;
   color-scheme: dark;
 }
@@ -71,7 +71,7 @@
     --stop-bg: #3d1713;
     --stop-ink: #ff9b8f;
     --go: #4cc98a;
-    --shadow: #000000;
+    --shadow: #08060c;
     --gold: #ffd23f; --gold-on: #17131e; --pink: #ff8cc4;
     color-scheme: dark;
   }

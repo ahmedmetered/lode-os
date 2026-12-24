@@ -22,7 +22,7 @@ export default async function CardReview({ card, course, t, now }: { card: Revie
             <Link className="link hit t-meta" href={`/courses/${card.course_id}/lectures/${card.lecture_id}`}>{t.cards.from} {card.ref}</Link>
           )}
         </p>
-        <div className="text-[1.3rem] font-bold"><Markdown compact>{card.front}</Markdown></div>
+        <div className="font-bold [&_.prose-notes]:text-[1.3rem]"><Markdown compact>{card.front}</Markdown></div>
         <details className="group mt-5">
           <summary className="reveal btn btn-primary w-full cursor-pointer list-none text-center">{t.cards.show}</summary>
           <div className="border-t border-[var(--rule)] pt-4"><Markdown compact>{card.back}</Markdown></div>

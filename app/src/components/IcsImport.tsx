@@ -27,7 +27,7 @@ export default function IcsImport({ courses, locale, days }: { courses: Course[]
               <li key={l.key} className="grid gap-2 border-b border-[var(--rule)] py-3 sm:grid-cols-[1fr_14rem] sm:items-center">
                 <span>
                   <span className="block font-bold">{l.summary}</span>
-                  <span className="t-meta num">{days[l.weekday - 1]} {l.start}–{l.end}{l.room ? ` · ${l.room}` : ""}</span>
+                  <span className="t-meta num">{days[l.weekday - 1]} {l.start}-{l.end}{l.room ? ` · ${l.room}` : ""}</span>
                 </span>
                 <label className="sr-only" htmlFor={`c${i}`}>{t.ics.course}</label>
                 <select id={`c${i}`} className="input" name={`course_${i}`} defaultValue={l.courseId ?? ""}>

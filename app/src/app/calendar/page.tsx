@@ -110,7 +110,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                       style={{ top, height, background: c.color, color: onLine(c.color) }}
                     >
                       <span className="block text-[0.92rem] font-extrabold">{c.code}</span>
-                      <span className="num block font-semibold">{s.start}–{s.end}</span>
+                      <span className="num block font-semibold">{s.start}-{s.end}</span>
                       {s.room && <span className="block">{s.room}</span>}
                     </Link>
                   );
